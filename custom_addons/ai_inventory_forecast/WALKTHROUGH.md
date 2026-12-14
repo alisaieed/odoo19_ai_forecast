@@ -98,9 +98,24 @@ It evaluates **sMAPE**, **MAE**, **RMSE**, and **R²**, selects the lowest-RMSE 
 2. Click **AI Demand Forecast** in the App Switcher to land on the **OWL Command Center**:
    - Inspect the **5 KPI cards** (Critical Stockouts, High Risk SKUs, Suggested RFQs & Est. Spend, 8-Week Forecast Volume, Champion sMAPE & R²).
    - Click any SKU row in the bottom table to dynamically update the **SVG Actual vs. AI Forecast chart** and hover over points to see 95% confidence bounds.
-   - Click **Create RFQ** on a critical SKU row to generate a draft `purchase.order` for its preferred vendor, or click **Batch Create RFQs** in the header to consolidate multiple SKUs by vendor.
-   - Click the sliders icon on any row to sync AI min/max quantities directly into Odoo's native `stock.warehouse.orderpoint`.
-3. Open **ML Model Registry** to inspect the Champion model's holdout metrics, AutoML Arena benchmark JSON, and feature importances — or click **Retrain & Refresh AI** to re-run AutoML live.
+
+   ![OWL Forecast Command Center](../../docs/screenshots/01_command_center.png)
+
+   - Use the **SKU Risk & Replenishment Queue** below the chart to filter by risk tier, click **Create RFQ** to generate a draft `purchase.order` for its preferred vendor, or click the sliders icon to sync AI min/max quantities directly into Odoo's native `stock.warehouse.orderpoint`.
+
+   ![SKU Risk & Replenishment Action Table](../../docs/screenshots/02_sku_action_table.png)
+
+3. Click **Open Full Forecast** on any SKU to review the **AI Explanation**, top predictive drivers, inventory buffers, and weekly 95% CI series:
+
+   ![SKU Demand Forecast Form](../../docs/screenshots/03_forecast_form.png)
+
+4. Open **ML Model Registry** to inspect the Champion model's holdout metrics, AutoML Arena benchmark JSON, and feature importances — or click **Retrain & Refresh AI** to re-run AutoML live:
+
+   ![ML Model Registry](../../docs/screenshots/04_model_registry.png)
+
+5. Switch to **SKU Forecasts → Kanban** for a risk-grouped triage board:
+
+   ![SKU Forecast Kanban](../../docs/screenshots/05_forecast_kanban.png)
 
 ---
 

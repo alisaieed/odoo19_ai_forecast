@@ -4,6 +4,35 @@ A production-style **Odoo 19.0** module that embeds a real **scikit-learn** Mach
 
 ---
 
+## Visual Showcase
+
+### 1. Custom OWL Forecast Command Center
+Executive KPI cards, pure-SVG **Actual vs. AI Forecast** chart with shaded **95% Prediction Interval**, **ABC/XYZ 3×3 Segmentation Heatmap**, **AutoML Arena Leaderboard**, and **Top ML Feature Drivers**.
+
+![OWL Forecast Command Center](docs/screenshots/01_command_center.png)
+
+### 2. Live SKU Risk & Replenishment Queue
+Filterable SKU table with real-time Days of Supply, Stockout Risk Score, and one-click **Create RFQ** / **Sync Reorder Rule** actions.
+
+![SKU Risk & Replenishment Action Table](docs/screenshots/02_sku_action_table.png)
+
+### 3. SKU Demand Forecast & AI Explainability Form
+Per-product AI Explanation banner, top ML drivers, dynamic Safety Stock & Reorder Point, and weekly 95% confidence forecast series.
+
+![SKU Demand Forecast Form](docs/screenshots/03_forecast_form.png)
+
+### 4. Native ML Model Registry & AutoML Arena
+Versioned Champion/Challenger model registry with holdout backtest metrics (**sMAPE**, **MAE**, **RMSE**, **R²**), serialized `joblib` artifacts, and automated weekly retraining (`ir.cron`).
+
+![ML Model Registry](docs/screenshots/04_model_registry.png)
+
+### 5. Risk-Grouped SKU Forecast Kanban
+Visual Kanban pipeline grouped by stockout risk level (`Critical`, `High`, `Medium`, `Low`) for rapid planner triage.
+
+![SKU Forecast Kanban](docs/screenshots/05_forecast_kanban.png)
+
+---
+
 ## Key Features
 
 - **Native ML Model Registry (`ai.forecast.model`)**:
