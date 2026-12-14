@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ai_demand_forecast_list" model="ir.ui.view">
+        <field name="name">ai.demand.forecast.list</field>
+        <field name="model">ai.demand.forecast</field>
+        <field name="arch" type="xml">
+            <list string="AI Demand Forecasts" decoration-danger="risk_level == 'critical'" decoration-warning="risk_level == 'high'">
+                <field name="name"/>
+                <field name="product_id"/>
+                <field name="abc_xyz"/>
+                <field name="behavior_cluster"/>
+                <field name="qty_on_hand"/>
+                <field name="forecast_weekly_avg"/>
+                <field name="demand_trend_pct"/>
+                <field name="ai_safety_stock"/>
+                <field name="ai_reorder_point"/>
+                <field name="days_of_supply"/>
+                <field name="stockout_risk_score" widget="progressbar"/>
+                <field name="risk_level" widget="badge"
+                       decoration-danger="risk_level == 'critical'"
+                       decoration-warning="risk_level == 'high'"
+                       decoration-info="risk_level == 'medium'"
+                       decoration-success="risk_level == 'low'"/>
+                <field name="recommended_order_qty"/>
+                <field name="estimated_order_cost" sum="Total Est. Cost"/>
+                <field name="replenishment_state" widget="badge"
+                       decoration-warning="replenishment_state == 'suggested'"
+                       decoration-success="replenishment_state in ('ordered', 'not_needed')"
+                       decoration-muted="replenishment_state == 'dismissed'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_ai_demand_forecast_form" model="ir.ui.view">
+        <field name="name">ai.demand.forecast.form</field>
+        <field name="model">ai.demand.forecast</field>
+        <field name="arch" type="xml">
+            <form string="AI Product Demand Forecast">
+                <header>
+                    <button name="action_create_rfq" type="object" string="Create Replenishment RFQ" class="btn-primary"
+                            invisible="recommended_order_qty &lt;= 0 or replenishment_state == 'ordered'"/>
+                    <button name="action_apply_reorder_rule" type="object" string="Sync Odoo Reorder Rule" class="btn-secondary"/>
+                    <button name="action_dismiss_suggestion" type="object" string="Dismiss Suggestion"
+                            invisible="replenishment_state != 'suggested'"/>
+                    <field name="replenishment_state" widget="statusbar" statusbar_visible="not_needed,suggested,ordered"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <span class="o_form_label">SKU Forecast</span>
+                        <h1>
+                            <field name="product_id" readonly="1"/>
+                        </h1>
+                        <div class="d-flex gap-2 align-items-center mt-1">
+                            <field name="risk_level" widget="badge"
+                                   decoration-danger="risk_level == 'critical'"
+                                   decoration-warning="risk_level == 'high'"
+                                   decoration-info="risk_level == 'medium'"
+                                   decoration-success="risk_level == 'low'"/>
+                            <span class="badge text-bg-dark">
+                                <field name="abc_xyz" readonly="1"/>
+                            </span>
+                            <span class="badge text-bg-secondary">
+                                <field name="behavior_cluster" readonly="1"/>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-light border mt-3" role="alert">
+                        <strong>AI Explanation: </strong>
+                        <field name="explanation_text" readonly="1" nolabel="1"/>
+                        <div class="text-muted small mt-1">
+                            <strong>Top Drivers: </strong>
+                            <field name="top_driver_summary" readonly="1" nolabel="1"/>
+                        </div>
+                    </div>
+
+                    <group>
+                        <group string="Inventory &amp; Risk Intelligence">
+                            <field name="model_id" readonly="1"/>
+                            <field name="qty_on_hand" readonly="1"/>
+                            <field name="qty_incoming" readonly="1"/>
+                            <field name="lead_time_days" readonly="1"/>
+                            <field name="days_of_supply" readonly="1"/>
+                            <field name="stockout_date" readonly="1"/>
+                            <field name="stockout_risk_score" widget="progressbar" readonly="1"/>
+                        </group>
+                        <group string="AI Demand &amp; Replenishment">
+                            <field name="avg_weekly_demand" readonly="1"/>
+                            <field name="forecast_weekly_avg" readonly="1"/>
+                            <field name="forecast_total_qty" readonly="1"/>
+                            <field name="demand_trend_pct" readonly="1"/>
+                            <field name="ai_safety_stock" readonly="1"/>
+                            <field name="ai_reorder_point" readonly="1"/>
+                            <field name="recommended_order_qty"/>
+                            <field name="estimated_order_cost" readonly="1"/>
+                            <field name="purchase_order_id" readonly="1" invisible="not purchase_order_id"/>
+                            <field name="orderpoint_id" readonly="1" invisible="not orderpoint_id"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+
+                    <notebook>
+                        <page string="Weekly Forecast Series (95% CI)">
+                            <field name="line_ids" readonly="1">
+                                <list decoration-info="line_type == 'forecast'">
+                                    <field name="period_label"/>
+                                    <field name="period_start"/>
+                                    <field name="line_type" widget="badge"
+                                           decoration-info="line_type == 'forecast'"
+                                           decoration-muted="line_type == 'historical'"/>
+                                    <field name="actual_qty"/>
+                                    <field name="predicted_qty"/>
+                                    <field name="lower_bound"/>
+                                    <field name="upper_bound"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_ai_demand_forecast_kanban" model="ir.ui.view">
+        <field name="name">ai.demand.forecast.kanban</field>
+        <field name="model">ai.demand.forecast</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="risk_level" class="o_kanban_small_column">
+                <field name="product_id"/>
+                <field name="abc_xyz"/>
+                <field name="risk_level"/>
+                <field name="stockout_risk_score"/>
+                <field name="days_of_supply"/>
+                <field name="recommended_order_qty"/>
+                <field name="replenishment_state"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <strong class="o_kanban_record_title">
+                                <field name="product_id"/>
+                            </strong>
+                            <span class="badge text-bg-dark ms-1">
+                                <field name="abc_xyz"/>
+                            </span>
+                        </div>
+                        <div class="small text-muted mb-2">
+                            Risk: <strong><field name="stockout_risk_score"/>%</strong> ·
+                            DoS: <strong><field name="days_of_supply"/>d</strong>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="small">Order: <strong><field name="recommended_order_qty"/></strong></span>
+                            <field name="replenishment_state" widget="badge"/>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_ai_demand_forecast_pivot" model="ir.ui.view">
+        <field name="name">ai.demand.forecast.pivot</field>
+        <field name="model">ai.demand.forecast</field>
+        <field name="arch" type="xml">
+            <pivot string="AI Forecast Analytics">
+                <field name="abc_class" type="row"/>
+                <field name="xyz_class" type="col"/>
+                <field name="forecast_total_qty" type="measure"/>
+                <field name="recommended_order_qty" type="measure"/>
+                <field name="estimated_order_cost" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_ai_demand_forecast_graph" model="ir.ui.view">
+        <field name="name">ai.demand.forecast.graph</field>
+        <field name="model">ai.demand.forecast</field>
+        <field name="arch" type="xml">
+            <graph string="Stockout Risk by Product" type="bar">
+                <field name="product_id"/>
+                <field name="stockout_risk_score" type="measure"/>
+                <field name="forecast_total_qty" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_ai_demand_forecast_search" model="ir.ui.view">
+        <field name="name">ai.demand.forecast.search</field>
+        <field name="model">ai.demand.forecast</field>
+        <field name="arch" type="xml">
+            <search string="Search AI Forecasts">
+                <field name="product_id"/>
+                <field name="abc_xyz"/>
+                <field name="model_id"/>
+                <filter name="filter_critical" string="Critical Risk" domain="[('risk_level', '=', 'critical')]"/>
+                <filter name="filter_high" string="High Risk" domain="[('risk_level', '=', 'high')]"/>
+                <filter name="filter_suggested" string="RFQ Suggested" domain="[('replenishment_state', '=', 'suggested')]"/>
+                <separator/>
+                <filter name="group_risk" string="Risk Level" context="{'group_by': 'risk_level'}"/>
+                <filter name="group_abc_xyz" string="ABC/XYZ" context="{'group_by': 'abc_xyz'}"/>
+                <filter name="group_cluster" string="K-Means Cluster" context="{'group_by': 'behavior_cluster'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ai_demand_forecast" model="ir.actions.act_window">
+        <field name="name">SKU Demand Forecasts</field>
+        <field name="res_model">ai.demand.forecast</field>
+        <field name="view_mode">list,kanban,form,pivot,graph</field>
+    </record>
+
+    <record id="view_ai_demand_forecast_line_graph" model="ir.ui.view">
+        <field name="name">ai.demand.forecast.line.graph</field>
+        <field name="model">ai.demand.forecast.line</field>
+        <field name="arch" type="xml">
+            <graph string="Weekly Actual vs AI Forecast" type="line">
+                <field name="period_start" interval="week"/>
+                <field name="actual_qty" type="measure"/>
+                <field name="predicted_qty" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_ai_forecast_timeseries" model="ir.actions.act_window">
+        <field name="name">Time-Series Analytics</field>
+        <field name="res_model">ai.demand.forecast.line</field>
+        <field name="view_mode">graph,pivot,list</field>
+    </record>
+</odoo>

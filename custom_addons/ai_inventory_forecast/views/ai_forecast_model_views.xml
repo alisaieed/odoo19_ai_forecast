@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ai_forecast_model_list" model="ir.ui.view">
+        <field name="name">ai.forecast.model.list</field>
+        <field name="model">ai.forecast.model</field>
+        <field name="arch" type="xml">
+            <list string="ML Model Registry" decoration-success="state == 'active'" decoration-muted="state == 'archived'">
+                <field name="name"/>
+                <field name="title"/>
+                <field name="algorithm"/>
+                <field name="selected_algorithm"/>
+                <field name="mape" string="sMAPE (%)"/>
+                <field name="rmse"/>
+                <field name="r2_score"/>
+                <field name="product_count"/>
+                <field name="trained_at"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'active'"
+                       decoration-info="state == 'trained'"
+                       decoration-warning="state == 'draft'"
+                       decoration-muted="state == 'archived'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_ai_forecast_model_form" model="ir.ui.view">
+        <field name="name">ai.forecast.model.form</field>
+        <field name="model">ai.forecast.model</field>
+        <field name="arch" type="xml">
+            <form string="AI Forecast Model">
+                <header>
+                    <button name="action_train_model" type="object" string="Train ML Model" class="btn-primary"
+                            invisible="state == 'archived'"/>
+                    <button name="action_activate" type="object" string="Promote to Champion" class="btn-success"
+                            invisible="state != 'trained'"/>
+                    <button name="action_run_forecasts" type="object" string="Run All Forecasts" class="btn-primary"
+                            invisible="state not in ('trained', 'active')"/>
+                    <button name="action_archive_model" type="object" string="Archive"
+                            invisible="state == 'archived'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,trained,active"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_forecasts" type="object" class="oe_stat_button" icon="fa-line-chart">
+                            <field name="forecast_count" widget="statinfo" string="SKU Forecasts"/>
+                        </button>
+                        <button name="action_view_forecasts" type="object" class="oe_stat_button" icon="fa-exclamation-triangle"
+                                context="{'search_default_filter_critical': 1}">
+                            <field name="critical_count" widget="statinfo" string="Critical Risk"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <label for="title"/>
+                        <h1>
+                            <field name="title" placeholder="e.g. Weekly Demand Forecaster"/>
+                        </h1>
+                        <h4 class="text-muted">
+                            <field name="name" readonly="1"/>
+                        </h4>
+                    </div>
+                    <group>
+                        <group string="Training Configuration">
+                            <field name="algorithm"/>
+                            <field name="selected_algorithm"/>
+                            <field name="lookback_weeks"/>
+                            <field name="horizon_weeks"/>
+                            <field name="service_level"/>
+                            <field name="warehouse_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Holdout Backtest Metrics">
+                            <field name="mape"/>
+                            <field name="mae"/>
+                            <field name="rmse"/>
+                            <field name="r2_score"/>
+                            <field name="training_samples"/>
+                            <field name="product_count"/>
+                            <field name="training_duration_sec"/>
+                            <field name="trained_at"/>
+                        </group>
+                    </group>
+                    <group string="Model Explainability &amp; Artifact">
+                        <field name="top_features_summary"/>
+                        <field name="model_filename" readonly="1"/>
+                    </group>
+                    <notebook>
+                        <page string="SKU Forecasts">
+                            <field name="forecast_ids" readonly="1">
+                                <list decoration-danger="risk_level == 'critical'" decoration-warning="risk_level == 'high'">
+                                    <field name="product_id"/>
+                                    <field name="abc_xyz"/>
+                                    <field name="behavior_cluster"/>
+                                    <field name="qty_on_hand"/>
+                                    <field name="forecast_weekly_avg"/>
+                                    <field name="ai_safety_stock"/>
+                                    <field name="days_of_supply"/>
+                                    <field name="stockout_risk_score" widget="progressbar"/>
+                                    <field name="risk_level" widget="badge"
+                                           decoration-danger="risk_level == 'critical'"
+                                           decoration-warning="risk_level == 'high'"
+                                           decoration-info="risk_level == 'medium'"
+                                           decoration-success="risk_level == 'low'"/>
+                                    <field name="recommended_order_qty"/>
+                                    <field name="replenishment_state" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="AutoML Benchmark JSON">
+                            <field name="benchmark_json" widget="text" readonly="1"/>
+                        </page>
+                        <page string="Feature Importances JSON">
+                            <field name="feature_importance_json" widget="text" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_forecast_model" model="ir.actions.act_window">
+        <field name="name">ML Model Registry</field>
+        <field name="res_model">ai.forecast.model</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Register and train your first AI Demand Forecasting model!
+            </p>
+            <p>
+                AutoML Arena benchmarks Gradient Boosting, Random Forest, and Fourier Ridge models on your sales history.
+            </p>
+        </field>
+    </record>
+</odoo>

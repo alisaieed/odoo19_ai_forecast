@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Custom OWL Forecast Command Center Client Action -->
+    <record id="action_ai_forecast_dashboard" model="ir.actions.client">
+        <field name="name">AI Forecast Command Center</field>
+        <field name="tag">ai_inventory_forecast.dashboard</field>
+    </record>
+
+    <!-- Top-Level App Menu -->
+    <menuitem id="menu_ai_forecast_root"
+              name="AI Demand Forecast"
+              sequence="42"
+              web_icon="ai_inventory_forecast,static/description/icon.png"
+              groups="group_ai_forecast_user"/>
+
+    <menuitem id="menu_ai_forecast_dashboard"
+              name="Command Center"
+              parent="menu_ai_forecast_root"
+              action="action_ai_forecast_dashboard"
+              sequence="1"/>
+
+    <menuitem id="menu_ai_demand_forecasts"
+              name="SKU Forecasts"
+              parent="menu_ai_forecast_root"
+              action="action_ai_demand_forecast"
+              sequence="10"/>
+
+    <menuitem id="menu_ai_replenishment_batch"
+              name="Batch Create RFQs"
+              parent="menu_ai_forecast_root"
+              action="action_ai_replenishment_wizard"
+              sequence="20"/>
+
+    <menuitem id="menu_ai_forecast_analytics"
+              name="Time-Series Analytics"
+              parent="menu_ai_forecast_root"
+              action="action_ai_forecast_timeseries"
+              sequence="30"/>
+
+    <menuitem id="menu_ai_forecast_models"
+              name="ML Model Registry"
+              parent="menu_ai_forecast_root"
+              action="action_ai_forecast_model"
+              sequence="40"
+              groups="group_ai_forecast_manager"/>
+</odoo>

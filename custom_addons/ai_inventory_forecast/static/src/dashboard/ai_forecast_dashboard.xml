@@ -1,0 +1,386 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ai_inventory_forecast.Dashboard">
+        <div class="o_ai_forecast_dashboard">
+            <!-- Top Command Bar -->
+            <div class="ai_header_bar">
+                <div class="ai_header_left">
+                    <div class="ai_title_row">
+                        <span class="ai_brand_icon">
+                            <i class="fa fa-bolt"/>
+                        </span>
+                        <div>
+                            <h2 class="ai_main_title">AI Demand Forecast Command Center</h2>
+                            <div class="ai_subtitle" t-if="state.data and state.data.has_model">
+                                <span class="ai_pill ai_pill_champion">
+                                    <i class="fa fa-trophy me-1"/>
+                                    <t t-esc="state.data.model.algorithm_label"/>
+                                </span>
+                                <span class="ai_meta_sep">·</span>
+                                <span><t t-esc="state.data.model.name"/></span>
+                                <span class="ai_meta_sep">·</span>
+                                <span>Horizon: <strong><t t-esc="state.data.model.horizon_weeks"/>w</strong></span>
+                                <span class="ai_meta_sep">·</span>
+                                <span>Service Level: <strong><t t-esc="state.data.model.service_level"/></strong></span>
+                                <span class="ai_meta_sep" t-if="state.data.model.trained_at">·</span>
+                                <span t-if="state.data.model.trained_at">Trained: <t t-esc="state.data.model.trained_at"/></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="ai_header_actions">
+                    <button class="btn btn-outline-secondary btn-sm" t-on-click="onOpenModelRegistry">
+                        <i class="fa fa-sliders me-1"/>Model Registry
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" t-on-click="onOpenBatchWizard"
+                            t-if="state.data and state.data.has_model">
+                        <i class="fa fa-shopping-cart me-1"/>Batch Create RFQs
+                    </button>
+                    <button class="btn btn-primary btn-sm" t-on-click="onRetrainChampion" t-att-disabled="state.retraining">
+                        <i t-attf-class="fa {{ state.retraining ? 'fa-spinner fa-spin' : 'fa-refresh' }} me-1"/>
+                        <t t-if="state.retraining">Training ML...</t>
+                        <t t-else="">Retrain &amp; Refresh AI</t>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div class="ai_empty_state" t-if="state.loading and !state.data">
+                <i class="fa fa-spinner fa-spin fa-2x text-primary mb-2"/>
+                <div>Loading ML forecasts &amp; inventory telemetry...</div>
+            </div>
+
+            <!-- Empty State (No Model Yet) -->
+            <div class="ai_empty_state" t-elif="state.data and !state.data.has_model">
+                <i class="fa fa-line-chart fa-3x text-primary mb-3"/>
+                <h4>No Trained AI Forecast Model Yet</h4>
+                <p class="text-muted">Click <strong>Retrain &amp; Refresh AI</strong> above to run AutoML Arena on your historical sales orders.</p>
+                <button class="btn btn-primary mt-2" t-on-click="onRetrainChampion">
+                    <i class="fa fa-play me-1"/>Train First Champion Model
+                </button>
+            </div>
+
+            <!-- Main Dashboard Content -->
+            <div class="ai_dashboard_body" t-elif="state.data and state.data.has_model">
+                <!-- KPI Cards Row -->
+                <div class="ai_kpi_grid">
+                    <div class="ai_kpi_card kpi_critical" t-on-click="() => this.onSelectFilter('critical')">
+                        <div class="ai_kpi_label">Critical Stockout Risk</div>
+                        <div class="ai_kpi_value text-danger">
+                            <t t-esc="state.data.kpis.critical_count"/>
+                        </div>
+                        <div class="ai_kpi_foot">Immediate replenishment needed</div>
+                    </div>
+
+                    <div class="ai_kpi_card kpi_high" t-on-click="() => this.onSelectFilter('high')">
+                        <div class="ai_kpi_label">High Risk SKUs</div>
+                        <div class="ai_kpi_value text-warning">
+                            <t t-esc="state.data.kpis.high_count"/>
+                        </div>
+                        <div class="ai_kpi_foot">Approaching AI reorder point</div>
+                    </div>
+
+                    <div class="ai_kpi_card kpi_rfq" t-on-click="() => this.onSelectFilter('suggested')">
+                        <div class="ai_kpi_label">Suggested RFQs</div>
+                        <div class="ai_kpi_value text-primary">
+                            <t t-esc="state.data.kpis.suggested_count"/>
+                        </div>
+                        <div class="ai_kpi_foot">
+                            Est. Spend: <strong><t t-esc="formatCurrency(state.data.kpis.suggested_cost)"/></strong>
+                        </div>
+                    </div>
+
+                    <div class="ai_kpi_card kpi_volume" t-on-click="() => this.onSelectFilter('all')">
+                        <div class="ai_kpi_label">Forecast Demand (<t t-esc="state.data.model.horizon_weeks"/>w)</div>
+                        <div class="ai_kpi_value">
+                            <t t-esc="formatNumber(state.data.kpis.total_forecast_units)"/>
+                        </div>
+                        <div class="ai_kpi_foot">
+                            Avg DoS: <strong><t t-esc="state.data.kpis.avg_dos"/> days</strong> across <t t-esc="state.data.kpis.total_skus"/> SKUs
+                        </div>
+                    </div>
+
+                    <div class="ai_kpi_card kpi_accuracy" t-on-click="onOpenModelRegistry">
+                        <div class="ai_kpi_label">Champion Accuracy (sMAPE)</div>
+                        <div class="ai_kpi_value text-success">
+                            <t t-esc="state.data.model.mape"/>%
+                        </div>
+                        <div class="ai_kpi_foot">
+                            R² = <strong><t t-esc="state.data.model.r2_score"/></strong> · RMSE = <t t-esc="state.data.model.rmse"/>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Middle Intelligence Grid: Left Chart (65%) + Right Matrix/Arena (35%) -->
+                <div class="ai_main_grid">
+                    <!-- Left: Interactive Time-Series Chart + Explainability -->
+                    <div class="ai_panel ai_chart_panel" t-if="state.data.selected_forecast">
+                        <div class="ai_panel_header">
+                            <div>
+                                <div class="ai_panel_title">
+                                    <t t-esc="state.data.selected_forecast.product_name"/>
+                                </div>
+                                <div class="ai_panel_sub">
+                                    <span t-attf-class="ai_risk_badge risk_{{ state.data.selected_forecast.risk_level }}">
+                                        <t t-esc="state.data.selected_forecast.risk_level"/> (<t t-esc="state.data.selected_forecast.stockout_risk_score"/>%)
+                                    </span>
+                                    <span class="ai_chip"><t t-esc="state.data.selected_forecast.abc_xyz"/></span>
+                                    <span class="ai_chip"><t t-esc="state.data.selected_forecast.cluster"/></span>
+                                    <span class="ai_chip">
+                                        Trend:
+                                        <strong t-attf-class="{{ state.data.selected_forecast.demand_trend_pct >= 0 ? 'text-success' : 'text-danger' }}">
+                                            <t t-if="state.data.selected_forecast.demand_trend_pct >= 0">+</t><t t-esc="state.data.selected_forecast.demand_trend_pct"/>%
+                                        </strong>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="ai_chart_legend">
+                                <span class="legend_item"><span class="dot dot_actual"/>Actual</span>
+                                <span class="legend_item"><span class="dot dot_pred"/>AI Forecast</span>
+                                <span class="legend_item"><span class="dot dot_ci"/>95% CI</span>
+                            </div>
+                        </div>
+
+                        <!-- Pure SVG Actual vs AI Forecast Chart -->
+                        <div class="ai_svg_wrapper" t-if="chartGeometry" t-on-mouseleave="onLeaveChart">
+                            <svg t-attf-viewBox="0 0 {{ chartGeometry.W }} {{ chartGeometry.H }}" class="ai_chart_svg">
+                                <!-- Horizontal Grid Lines -->
+                                <t t-foreach="chartGeometry.yTicks" t-as="tick" t-key="tick.val">
+                                    <line t-att-x1="chartGeometry.padL" t-att-x2="chartGeometry.W - chartGeometry.padR"
+                                          t-att-y1="tick.y" t-att-y2="tick.y" class="chart_grid_line"/>
+                                    <text t-att-x="chartGeometry.padL - 8" t-att-y="tick.y + 4" class="chart_axis_text" text-anchor="end">
+                                        <t t-esc="tick.val"/>
+                                    </text>
+                                </t>
+
+                                <!-- Forecast Start Vertical Divider -->
+                                <t t-if="chartGeometry.dividerX">
+                                    <line t-att-x1="chartGeometry.dividerX" t-att-x2="chartGeometry.dividerX"
+                                          t-att-y1="chartGeometry.padT" t-att-y2="chartGeometry.H - chartGeometry.padB"
+                                          class="chart_divider_line"/>
+                                    <text t-att-x="chartGeometry.dividerX + 6" t-att-y="chartGeometry.padT + 11" class="chart_divider_label">
+                                        Forecast Horizon →
+                                    </text>
+                                </t>
+
+                                <!-- 95% Prediction Interval Band -->
+                                <path t-if="chartGeometry.bandPath" t-att-d="chartGeometry.bandPath" class="chart_ci_band"/>
+
+                                <!-- AI Predicted / Fitted Line -->
+                                <path t-att-d="chartGeometry.predPath" class="chart_pred_line"/>
+
+                                <!-- Historical Actual Demand Line -->
+                                <path t-if="chartGeometry.actualPath" t-att-d="chartGeometry.actualPath" class="chart_actual_line"/>
+
+                                <!-- Data Points + Hover Targets -->
+                                <t t-foreach="chartGeometry.points" t-as="pt" t-key="pt.idx">
+                                    <circle t-if="pt.yActual !== null" t-att-cx="pt.x" t-att-cy="pt.yActual" r="3.2" class="chart_actual_dot"/>
+                                    <circle t-if="pt.type === 'forecast'" t-att-cx="pt.x" t-att-cy="pt.yPred" r="3.5" class="chart_pred_dot"/>
+                                    <circle t-att-cx="pt.x" t-att-cy="pt.yPred" r="10" fill="transparent" class="chart_hit_target"
+                                            t-on-mouseenter="() => this.onHoverPoint(pt.idx)"/>
+                                </t>
+
+                                <!-- X-Axis Labels -->
+                                <t t-foreach="chartGeometry.xTicks" t-as="xt" t-key="xt.idx">
+                                    <text t-att-x="xt.x" t-att-y="chartGeometry.H - 10" class="chart_axis_text" text-anchor="middle">
+                                        <t t-esc="xt.label"/>
+                                    </text>
+                                </t>
+                            </svg>
+
+                            <!-- Hover Tooltip Bar -->
+                            <div class="ai_chart_tooltip" t-if="hoveredPoint">
+                                <strong><t t-esc="hoveredPoint.label"/></strong>
+                                <span class="mx-2">|</span>
+                                <t t-if="hoveredPoint.actual !== null">
+                                    Actual: <strong><t t-esc="hoveredPoint.actual"/></strong> ·
+                                </t>
+                                AI Predicted: <strong><t t-esc="hoveredPoint.predicted"/></strong>
+                                <span class="text-muted ms-2">
+                                    (95% CI: <t t-esc="hoveredPoint.lower"/> – <t t-esc="hoveredPoint.upper"/>)
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- AI Explainability Box -->
+                        <div class="ai_explain_box">
+                            <div class="ai_explain_text">
+                                <i class="fa fa-magic text-primary me-2"/>
+                                <t t-esc="state.data.selected_forecast.explanation_text"/>
+                            </div>
+                            <div class="ai_explain_metrics">
+                                <span>Safety Stock: <strong><t t-esc="state.data.selected_forecast.ai_safety_stock"/></strong></span>
+                                <span>Reorder Point: <strong><t t-esc="state.data.selected_forecast.ai_reorder_point"/></strong></span>
+                                <span>Suggested Order: <strong><t t-esc="state.data.selected_forecast.recommended_order_qty"/></strong></span>
+                                <button class="btn btn-link btn-sm p-0 ms-auto"
+                                        t-on-click="(ev) => this.onOpenForecastForm(state.data.selected_forecast.id, ev)">
+                                    Open Full Forecast <i class="fa fa-arrow-right ms-1"/>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: ABC/XYZ Heatmap + AutoML Arena & Feature Drivers -->
+                    <div class="ai_right_stack">
+                        <!-- ABC/XYZ 3x3 Matrix -->
+                        <div class="ai_panel">
+                            <div class="ai_panel_header mb-2">
+                                <div class="ai_panel_title">ABC / XYZ Segmentation Matrix</div>
+                                <span class="text-muted small">Revenue × Volatility</span>
+                            </div>
+                            <div class="ai_matrix_grid">
+                                <div class="mx_head"/>
+                                <div class="mx_head">X (Steady)</div>
+                                <div class="mx_head">Y (Variable)</div>
+                                <div class="mx_head">Z (Erratic)</div>
+
+                                <t t-foreach="['A', 'B', 'C']" t-as="abc" t-key="abc">
+                                    <div class="mx_row_head"><t t-esc="abc"/></div>
+                                    <t t-foreach="['X', 'Y', 'Z']" t-as="xyz" t-key="abc + xyz">
+                                        <t t-set="cell" t-value="state.data.abc_xyz_matrix[abc + xyz]"/>
+                                        <div t-attf-class="mx_cell {{ cell.critical > 0 ? 'mx_cell_alert' : (cell.count > 0 ? 'mx_cell_active' : '') }}">
+                                            <div class="mx_count"><t t-esc="cell.count"/></div>
+                                            <div class="mx_sub" t-if="cell.critical > 0">
+                                                <t t-esc="cell.critical"/> at risk
+                                            </div>
+                                            <div class="mx_sub text-muted" t-else="">SKUs</div>
+                                        </div>
+                                    </t>
+                                </t>
+                            </div>
+                        </div>
+
+                        <!-- AutoML Arena & Feature Importances -->
+                        <div class="ai_panel">
+                            <div class="ai_panel_header mb-2">
+                                <div class="ai_panel_title">AutoML Arena &amp; Feature Drivers</div>
+                                <span class="text-muted small"><t t-esc="state.data.model.training_samples"/> samples</span>
+                            </div>
+
+                            <div class="ai_arena_list" t-if="state.data.benchmark.length">
+                                <t t-foreach="state.data.benchmark" t-as="row" t-key="row.algorithm">
+                                    <div t-attf-class="ai_arena_row {{ row.is_winner ? 'is_winner' : '' }}">
+                                        <span class="arena_name">
+                                            <i t-if="row.is_winner" class="fa fa-trophy text-warning me-1"/>
+                                            <t t-esc="row.label"/>
+                                        </span>
+                                        <span class="arena_metric">RMSE <strong><t t-esc="row.rmse"/></strong></span>
+                                        <span class="arena_metric">sMAPE <strong><t t-esc="row.mape"/>%</strong></span>
+                                    </div>
+                                </t>
+                            </div>
+
+                            <div class="ai_feat_list mt-3">
+                                <div class="small fw-bold text-muted mb-2">Top ML Predictive Features</div>
+                                <t t-foreach="state.data.feature_importances.slice(0, 5)" t-as="fi" t-key="fi.feature">
+                                    <div class="ai_feat_row">
+                                        <div class="ai_feat_meta">
+                                            <span><t t-esc="fi.label"/></span>
+                                            <strong><t t-esc="fi.importance"/>%</strong>
+                                        </div>
+                                        <div class="ai_feat_bar_bg">
+                                            <div class="ai_feat_bar_fill" t-attf-style="width: {{ Math.min(fi.importance * 2.2, 100) }}%;"/>
+                                        </div>
+                                    </div>
+                                </t>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Full-Width Action Table -->
+                <div class="ai_panel ai_table_panel mt-3">
+                    <div class="ai_table_toolbar">
+                        <div class="ai_filter_pills">
+                            <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'all' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('all')">All SKUs</button>
+                            <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'critical' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('critical')">Critical</button>
+                            <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'high' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('high')">High Risk</button>
+                            <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'suggested' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('suggested')">RFQ Suggested</button>
+                            <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'low' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('low')">Healthy</button>
+                        </div>
+                        <div class="ai_search_box">
+                            <input type="text" class="form-control form-control-sm" placeholder="Filter SKU, ABC/XYZ, cluster..."
+                                   t-model="state.searchQuery"/>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover ai_sku_table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Class</th>
+                                    <th>Cluster</th>
+                                    <th class="text-end">On Hand</th>
+                                    <th class="text-end">Wkly Forecast</th>
+                                    <th class="text-end">Trend</th>
+                                    <th class="text-end">Safety Stock</th>
+                                    <th class="text-end">Days Supply</th>
+                                    <th>Stockout Risk</th>
+                                    <th class="text-end">Order Qty</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="filteredForecasts" t-as="row" t-key="row.id">
+                                    <tr t-attf-class="ai_sku_row {{ state.selectedForecastId === row.id ? 'is_selected' : '' }}"
+                                        t-on-click="() => this.onSelectForecast(row.id)">
+                                        <td class="fw-semibold">
+                                            <t t-esc="row.product_name"/>
+                                        </td>
+                                        <td><span class="ai_chip"><t t-esc="row.abc_xyz"/></span></td>
+                                        <td class="text-muted small"><t t-esc="row.cluster"/></td>
+                                        <td class="text-end"><t t-esc="row.qty_on_hand"/></td>
+                                        <td class="text-end fw-semibold"><t t-esc="row.forecast_weekly_avg"/></td>
+                                        <td t-attf-class="text-end {{ row.demand_trend_pct >= 0 ? 'text-success' : 'text-danger' }}">
+                                            <t t-if="row.demand_trend_pct >= 0">+</t><t t-esc="row.demand_trend_pct"/>%
+                                        </td>
+                                        <td class="text-end"><t t-esc="row.ai_safety_stock"/></td>
+                                        <td class="text-end">
+                                            <strong t-attf-class="{{ row.days_of_supply &lt;= 14 ? 'text-danger' : '' }}">
+                                                <t t-esc="row.days_of_supply"/>d
+                                            </strong>
+                                        </td>
+                                        <td>
+                                            <span t-attf-class="ai_risk_badge risk_{{ row.risk_level }}">
+                                                <t t-esc="row.risk_level"/> · <t t-esc="row.stockout_risk_score"/>%
+                                            </span>
+                                        </td>
+                                        <td class="text-end fw-bold">
+                                            <t t-if="row.recommended_order_qty > 0">
+                                                <t t-esc="row.recommended_order_qty"/>
+                                            </t>
+                                            <t t-else="">—</t>
+                                        </td>
+                                        <td class="text-end ai_row_actions">
+                                            <button t-if="row.replenishment_state === 'suggested'"
+                                                    class="btn btn-primary btn-xs me-1"
+                                                    t-on-click="(ev) => this.onCreateRfq(row.id, ev)">
+                                                Create RFQ
+                                            </button>
+                                            <button t-elif="row.purchase_order_id"
+                                                    class="btn btn-outline-success btn-xs me-1"
+                                                    t-on-click="(ev) => this.onOpenPurchaseOrder(row.purchase_order_id, ev)">
+                                                <t t-esc="row.purchase_order_name"/>
+                                            </button>
+                                            <button class="btn btn-outline-secondary btn-xs"
+                                                    title="Sync Odoo Reorder Rule"
+                                                    t-on-click="(ev) => this.onSyncRule(row.id, ev)">
+                                                <i t-attf-class="fa {{ row.has_orderpoint ? 'fa-check text-success' : 'fa-sliders' }}"/>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

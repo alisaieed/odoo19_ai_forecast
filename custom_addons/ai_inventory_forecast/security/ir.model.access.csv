@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ai_forecast_model_user,ai.forecast.model user,model_ai_forecast_model,group_ai_forecast_user,1,0,0,0
+access_ai_forecast_model_manager,ai.forecast.model manager,model_ai_forecast_model,group_ai_forecast_manager,1,1,1,1
+access_ai_demand_forecast_user,ai.demand.forecast user,model_ai_demand_forecast,group_ai_forecast_user,1,1,1,0
+access_ai_demand_forecast_manager,ai.demand.forecast manager,model_ai_demand_forecast,group_ai_forecast_manager,1,1,1,1
+access_ai_demand_forecast_line_user,ai.demand.forecast.line user,model_ai_demand_forecast_line,group_ai_forecast_user,1,0,0,0
+access_ai_demand_forecast_line_manager,ai.demand.forecast.line manager,model_ai_demand_forecast_line,group_ai_forecast_manager,1,1,1,1
+access_ai_replenishment_wizard_user,ai.replenishment.wizard user,model_ai_replenishment_wizard,group_ai_forecast_user,1,1,1,1
+access_ai_replenishment_wizard_manager,ai.replenishment.wizard manager,model_ai_replenishment_wizard,group_ai_forecast_manager,1,1,1,1

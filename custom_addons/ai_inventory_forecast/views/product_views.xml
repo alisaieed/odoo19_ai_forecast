@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_product_template_form_ai_forecast" model="ir.ui.view">
+        <field name="name">product.template.form.ai.forecast</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_only_form_view"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_view_ai_forecasts"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-line-chart"
+                        invisible="ai_forecast_count == 0">
+                    <field name="ai_forecast_count" widget="statinfo" string="AI Forecasts"/>
+                </button>
+            </div>
+            <notebook position="inside">
+                <page string="AI Demand Intelligence" name="ai_demand_intelligence" invisible="ai_forecast_count == 0">
+                    <group>
+                        <group string="AI Classification">
+                            <field name="ai_abc_xyz" readonly="1"/>
+                            <field name="ai_risk_level" widget="badge"
+                                   decoration-danger="ai_risk_level == 'critical'"
+                                   decoration-warning="ai_risk_level == 'high'"
+                                   decoration-info="ai_risk_level == 'medium'"
+                                   decoration-success="ai_risk_level == 'low'"
+                                   readonly="1"/>
+                            <field name="ai_stockout_risk_score" widget="progressbar" readonly="1"/>
+                        </group>
+                        <group string="AI Inventory Buffers">
+                            <field name="ai_safety_stock" readonly="1"/>
+                            <field name="ai_days_of_supply" readonly="1"/>
+                        </group>
+                    </group>
+                </page>
+            </notebook>
+        </field>
+    </record>
+</odoo>

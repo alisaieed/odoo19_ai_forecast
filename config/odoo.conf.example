@@ -1,0 +1,9 @@
+[options]
+admin_passwd = change_me
+db_host = localhost
+db_port = 5432
+db_user = odoo
+db_password = odoo
+addons_path = D:/MyProjects/odoo19-core/odoo/addons,D:/MyProjects/odoo19-ai-inventory-forecast/custom_addons
+http_port = 8069
+data_dir = .

@@ -1,0 +1,15 @@
+odoo/
+.venv/
+venv/
+config/odoo.conf
+filestore/
+sessions/
+*.log
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

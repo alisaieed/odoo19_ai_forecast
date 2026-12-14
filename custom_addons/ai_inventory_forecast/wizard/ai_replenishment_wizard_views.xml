@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ai_replenishment_wizard_form" model="ir.ui.view">
+        <field name="name">ai.replenishment.wizard.form</field>
+        <field name="model">ai.replenishment.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Batch AI Replenishment RFQs">
+                <sheet>
+                    <div class="alert alert-info" role="alert">
+                        Selected SKUs will be automatically grouped by preferred vendor into consolidated draft RFQs.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="model_id"/>
+                            <field name="min_risk_level"/>
+                            <field name="sync_reorder_rules"/>
+                        </group>
+                        <group>
+                            <field name="sku_count"/>
+                            <field name="total_units"/>
+                            <field name="total_estimated_cost"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Selected SKUs">
+                            <field name="forecast_ids">
+                                <list editable="bottom" create="0">
+                                    <field name="product_id" readonly="1"/>
+                                    <field name="abc_xyz" readonly="1"/>
+                                    <field name="risk_level" widget="badge"
+                                           decoration-danger="risk_level == 'critical'"
+                                           decoration-warning="risk_level == 'high'"
+                                           decoration-info="risk_level == 'medium'"
+                                           decoration-success="risk_level == 'low'"
+                                           readonly="1"/>
+                                    <field name="qty_on_hand" readonly="1"/>
+                                    <field name="days_of_supply" readonly="1"/>
+                                    <field name="recommended_order_qty"/>
+                                    <field name="estimated_order_cost" readonly="1"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <footer>
+                    <button name="action_generate_rfqs" type="object" string="Generate Consolidated RFQs" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_replenishment_wizard" model="ir.actions.act_window">
+        <field name="name">Batch Create AI RFQs</field>
+        <field name="res_model">ai.replenishment.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>
