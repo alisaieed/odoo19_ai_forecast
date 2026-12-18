@@ -209,3 +209,61 @@ class TestAiInventoryForecast(TransactionCase):
         with self.assertRaises(UserError):
             draft = self.env['ai.forecast.model'].create({'title': 'Untrained'})
             draft.action_activate()
+
+    def test_04_v2_rebalancing_drift_whatif_and_memo(self):
+        # Create a secondary warehouse with excess stock on SKU-01
+        secondary_wh = self.env['stock.warehouse'].create({
+            'name': 'Secondary Distribution Hub',
+            'code': 'HUB2',
+            'company_id': self.company.id,
+        })
+        self.env['stock.quant']._update_available_quantity(
+            self.products[0], secondary_wh.lot_stock_id, 120.0
+        )
+
+        model = self.env['ai.forecast.model'].create({
+            'title': 'v2.0 Champion Model',
+            'algorithm': 'ridge',
+            'warehouse_id': self.warehouse.id,
+            'lookback_weeks': 26,
+            'horizon_weeks': 6,
+            'service_level': '0.95',
+        })
+        model.action_train_model()
+        model.action_activate()
+        model.action_run_forecasts()
+
+        # 1. Verify Drift Health Monitor (PSI)
+        self.assertIn(model.drift_status, ('healthy', 'warning', 'drifted'))
+        self.assertGreaterEqual(model.psi_score, 0.0)
+        self.assertTrue(model.drift_summary)
+
+        # 2. Verify Multi-Warehouse Rebalancing Detection & Internal Transfer
+        f1 = model.forecast_ids.filtered(lambda f: f.product_id == self.products[0])
+        self.assertEqual(f1.rebalance_source_warehouse_id, secondary_wh)
+        self.assertGreater(f1.rebalance_available_qty, 0)
+        self.assertGreater(f1.rebalance_savings_amount, 0)
+        orig_order_qty = f1.recommended_order_qty
+        f1.action_create_internal_transfer()
+        self.assertTrue(f1.transfer_picking_id)
+        self.assertIn(f1.transfer_picking_id.state, ('confirmed', 'assigned'))
+        self.assertLess(f1.recommended_order_qty, orig_order_qty)
+
+        # 3. Verify Interactive What-If Scenario Simulator RPC
+        sim = self.env['ai.forecast.dashboard'].action_run_what_if(
+            lead_time_delta_days=7,
+            service_level='0.99',
+            demand_lift_pct=35.0,
+        )
+        self.assertIn('portfolio', sim)
+        self.assertGreaterEqual(
+            sim['portfolio']['sim_working_capital'],
+            sim['portfolio']['base_working_capital'],
+        )
+        self.assertIn(f1.id, sim['per_sku'])
+
+        # 4. Verify Executive AI Memo Generator RPC
+        memo_res = self.env['ai.forecast.dashboard'].action_generate_memo()
+        self.assertEqual(memo_res['status'], 'ok')
+        self.assertEqual(memo_res['provider'], 'deterministic')
+        self.assertIn('Executive Supply-Chain Briefing', memo_res['memo'])

@@ -130,6 +130,28 @@ class AiDemandForecast(models.Model):
     purchase_order_id = fields.Many2one('purchase.order', string='Generated RFQ', readonly=True)
     orderpoint_id = fields.Many2one('stock.warehouse.orderpoint', string='Synced Reorder Rule', readonly=True)
 
+    # v2.0 Multi-Warehouse Rebalancing
+    rebalance_source_warehouse_id = fields.Many2one(
+        'stock.warehouse',
+        string='Rebalance Source Warehouse',
+        readonly=True,
+    )
+    rebalance_available_qty = fields.Float(
+        string='Transferable Excess Qty',
+        digits=(10, 0),
+        readonly=True,
+    )
+    rebalance_savings_amount = fields.Monetary(
+        string='Est. Transfer Savings',
+        currency_field='currency_id',
+        readonly=True,
+    )
+    transfer_picking_id = fields.Many2one(
+        'stock.picking',
+        string='Internal Transfer',
+        readonly=True,
+    )
+
     # Explainability & Time Series
     top_driver_summary = fields.Char(string='Top ML Drivers')
     explanation_text = fields.Text(string='AI Explanation')
@@ -257,4 +279,81 @@ class AiDemandForecast(models.Model):
 
     def action_dismiss_suggestion(self):
         self.write({'replenishment_state': 'dismissed'})
+        return True
+
+    def action_create_internal_transfer(self):
+        """Create an internal stock.picking from the excess warehouse to avoid external vendor spend."""
+        Picking = self.env['stock.picking']
+        created_pickings = Picking
+
+        for rec in self:
+            if not rec.rebalance_source_warehouse_id or rec.rebalance_available_qty <= 0:
+                raise UserError(
+                    _('No multi-warehouse excess stock is available to rebalance for "%s".')
+                    % rec.product_id.display_name
+                )
+            if rec.transfer_picking_id and rec.transfer_picking_id.state != 'cancel':
+                raise UserError(
+                    _('An internal transfer (%s) is already linked to this forecast.')
+                    % rec.transfer_picking_id.display_name
+                )
+
+            source_wh = rec.rebalance_source_warehouse_id
+            target_wh = rec.warehouse_id or self.env['stock.warehouse'].search(
+                [('company_id', '=', rec.company_id.id), ('id', '!=', source_wh.id)], limit=1
+            )
+            if not target_wh:
+                raise UserError(_('Target warehouse not found for internal transfer.'))
+
+            transfer_qty = min(rec.rebalance_available_qty, rec.recommended_order_qty or rec.rebalance_available_qty)
+            picking = Picking.create({
+                'picking_type_id': source_wh.int_type_id.id,
+                'location_id': source_wh.lot_stock_id.id,
+                'location_dest_id': target_wh.lot_stock_id.id,
+                'origin': f"AI-REBAL/{rec.name}",
+                'company_id': rec.company_id.id,
+                'move_ids': [
+                    Command.create({
+                        'product_id': rec.product_id.id,
+                        'product_uom_qty': transfer_qty,
+                        'product_uom': rec.product_id.uom_id.id,
+                        'location_id': source_wh.lot_stock_id.id,
+                        'location_dest_id': target_wh.lot_stock_id.id,
+                        'company_id': rec.company_id.id,
+                    })
+                ],
+            })
+            picking.action_confirm()
+
+            remaining_order = max(0.0, rec.recommended_order_qty - transfer_qty)
+            unit_cost = rec.product_id.standard_price or 0.0
+            rec.write({
+                'transfer_picking_id': picking.id,
+                'recommended_order_qty': remaining_order,
+                'estimated_order_cost': round(remaining_order * unit_cost, 2),
+                'replenishment_state': 'ordered' if remaining_order <= 0 else rec.replenishment_state,
+            })
+            rec.message_post(
+                body=_(
+                    'Created AI Rebalancing Transfer <b>%s</b> for %.0f units (%s → %s), '
+                    'reducing external RFQ requirement to %.0f units.'
+                )
+                % (
+                    picking.display_name,
+                    transfer_qty,
+                    source_wh.name,
+                    target_wh.name,
+                    remaining_order,
+                )
+            )
+            created_pickings |= picking
+
+        if len(created_pickings) == 1:
+            return {
+                'type': 'ir.actions.act_window',
+                'name': _('AI Rebalancing Transfer'),
+                'res_model': 'stock.picking',
+                'res_id': created_pickings.id,
+                'view_mode': 'form',
+            }
         return True

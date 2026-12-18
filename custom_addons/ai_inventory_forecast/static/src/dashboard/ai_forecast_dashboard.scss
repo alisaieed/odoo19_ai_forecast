@@ -64,6 +64,133 @@
         border-radius: 999px;
     }
 
+    .ai_v2_tag {
+        font-size: 11px;
+        font-weight: 700;
+        background: linear-gradient(135deg, #4f46e5, #06b6d4);
+        color: #ffffff;
+        padding: 2px 7px;
+        border-radius: 999px;
+        vertical-align: middle;
+        margin-left: 6px;
+    }
+
+    .ai_pill_drift_healthy {
+        background: #dcfce7;
+        color: #15803d;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    .ai_pill_drift_warning {
+        background: #fef3c7;
+        color: #b45309;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    .ai_pill_drift_drifted {
+        background: #fee2e2;
+        color: #b91c1c;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    /* Executive AI Memo Drawer */
+    .ai_memo_drawer {
+        background: #ffffff;
+        border: 1px solid #c7d2fe;
+        border-left: 4px solid #4f46e5;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 16px;
+        box-shadow: 0 4px 14px rgba(79, 70, 229, 0.08);
+    }
+
+    .ai_memo_header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+
+    .ai_memo_body {
+        white-space: pre-wrap;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 13px;
+        line-height: 1.55;
+        color: #1e293b;
+        background: #f8fafc;
+        border-radius: 8px;
+        padding: 12px 14px;
+        margin: 0;
+        border: 1px solid #e2e8f0;
+    }
+
+    /* What-If Scenario Simulator */
+    .ai_whatif_panel {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-left: 4px solid #f59e0b;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 16px;
+    }
+
+    .ai_whatif_header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+
+    .ai_whatif_grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr 0.8fr 1.3fr;
+        gap: 16px;
+        align-items: center;
+    }
+
+    @media (max-width: 1100px) {
+        .ai_whatif_grid {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+
+    .ai_slider_group label {
+        display: block;
+        font-size: 12px;
+        color: #334155;
+        margin-bottom: 4px;
+    }
+
+    .ai_sim_impact {
+        display: flex;
+        justify-content: space-around;
+        background: #ffffff;
+        border: 1px solid #fde68a;
+        border-radius: 10px;
+        padding: 8px 12px;
+        gap: 10px;
+    }
+
+    .sim_stat {
+        text-align: center;
+        .sim_lbl {
+            display: block;
+            font-size: 10.5px;
+            color: #64748b;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        strong {
+            font-size: 15px;
+        }
+    }
+
     .ai_header_actions {
         display: flex;
         gap: 8px;
@@ -108,6 +235,7 @@
 
         &.kpi_critical { border-top-color: #ef4444; }
         &.kpi_high { border-top-color: #f59e0b; }
+        &.kpi_rebalance { border-top-color: #0ea5e9; }
         &.kpi_rfq { border-top-color: #4f46e5; }
         &.kpi_volume { border-top-color: #06b6d4; }
         &.kpi_accuracy { border-top-color: #10b981; }
@@ -226,6 +354,7 @@
         .dot_actual { background: #0f172a; }
         .dot_pred { background: #4f46e5; }
         .dot_ci { background: rgba(79, 70, 229, 0.25); border: 1px solid #818cf8; }
+        .dot_sim { background: #f59e0b; }
     }
 
     .ai_svg_wrapper {
@@ -265,6 +394,17 @@
             stroke: #4f46e5;
             stroke-width: 2.3;
             stroke-dasharray: 5 3;
+        }
+        .chart_sim_line {
+            fill: none;
+            stroke: #f59e0b;
+            stroke-width: 2.4;
+            stroke-dasharray: 3 3;
+        }
+        .chart_sim_dot {
+            fill: #f59e0b;
+            stroke: #ffffff;
+            stroke-width: 1.2;
         }
         .chart_actual_line {
             fill: none;

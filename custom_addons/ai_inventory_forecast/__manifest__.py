@@ -1,8 +1,8 @@
 {
     'name': 'AI Demand Forecasting & Smart Replenishment',
-    'version': '19.0.1.0.0',
+    'version': '19.0.2.0.0',
     'category': 'Inventory/Inventory',
-    'summary': 'Machine Learning demand forecasting, ABC/XYZ clustering, stockout prediction, and automated RFQ replenishment with an OWL Command Center',
+    'summary': 'ML demand forecasting, ABC/XYZ clustering, What-If simulator, multi-warehouse rebalancing, drift monitoring, and executive AI memos',
     'description': """
 AI Demand Forecasting & Smart Inventory Replenishment for Odoo 19
 =================================================================

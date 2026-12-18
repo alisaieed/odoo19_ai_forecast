@@ -579,3 +579,291 @@ def compute_inventory_risk(
         'stockout_risk_score': risk_score,
         'risk_level': risk_level,
     }
+
+
+def compute_population_drift(product_series_map, artifact, baseline_rmse=1.0):
+    """Compute Population Stability Index (PSI) and rolling error drift ratio.
+
+    Compares the most recent 8-week demand distribution against the earlier
+    historical baseline across all SKUs, and evaluates recent 4-week RMSE against
+    the model's holdout RMSE.
+    """
+    baseline_vals = []
+    recent_vals = []
+    recent_actuals = []
+    recent_preds = []
+    estimator = artifact.get('estimator') if artifact else None
+
+    for _pid, sdata in product_series_map.items():
+        qtys = [max(0.0, float(q)) for q in sdata['qtys']]
+        weeks = sdata['weeks']
+        n = len(qtys)
+        if n < 12:
+            continue
+        arr = np.asarray(qtys, dtype=float)
+        p_mean = float(np.mean(arr))
+        p_std = float(np.std(arr))
+        p_cv = float(p_std / p_mean) if p_mean > 1e-6 else 0.0
+        # Normalize by SKU mean so PSI measures structural shift across mixed-scale SKUs
+        scale = p_mean if p_mean > 1e-6 else 1.0
+        baseline_vals.extend((arr[:-8] / scale).tolist())
+        recent_vals.extend((arr[-8:] / scale).tolist())
+
+        if estimator is not None:
+            for idx in range(max(4, n - 4), n):
+                woy = weeks[idx].isocalendar()[1]
+                feat = _extract_feature_vector(qtys, idx, woy, n, p_mean, p_cv)
+                pred = float(max(0.0, estimator.predict(np.asarray([feat]))[0]))
+                recent_actuals.append(qtys[idx])
+                recent_preds.append(pred)
+
+    psi = 0.0
+    if len(baseline_vals) >= 10 and len(recent_vals) >= 6:
+        base_arr = np.asarray(baseline_vals, dtype=float)
+        rec_arr = np.asarray(recent_vals, dtype=float)
+        quantiles = np.linspace(0.0, 1.0, 7)
+        edges = np.unique(np.quantile(base_arr, quantiles))
+        if len(edges) >= 3:
+            edges[0] = -1e9
+            edges[-1] = 1e9
+            base_counts, _ = np.histogram(base_arr, bins=edges)
+            rec_counts, _ = np.histogram(rec_arr, bins=edges)
+            eps = 1e-4
+            base_pct = np.clip(base_counts / max(base_counts.sum(), 1), eps, 1.0)
+            rec_pct = np.clip(rec_counts / max(rec_counts.sum(), 1), eps, 1.0)
+            psi = float(np.sum((rec_pct - base_pct) * np.log(rec_pct / base_pct)))
+
+    recent_rmse = 0.0
+    drift_ratio = 1.0
+    if recent_actuals:
+        recent_rmse = float(math.sqrt(mean_squared_error(recent_actuals, recent_preds)))
+        denom = max(float(baseline_rmse or 1.0), 0.5)
+        drift_ratio = recent_rmse / denom
+
+    if psi >= 0.25 or drift_ratio >= 1.45:
+        status = 'drifted'
+        summary = (
+            f"Significant demand drift detected (PSI={psi:.3f}, Error Ratio={drift_ratio:.2f}x). "
+            f"Retraining the Champion model is recommended."
+        )
+    elif psi >= 0.10 or drift_ratio >= 1.20:
+        status = 'warning'
+        summary = (
+            f"Moderate demand regime shift observed (PSI={psi:.3f}, Error Ratio={drift_ratio:.2f}x). "
+            f"Monitor upcoming weekly actuals closely."
+        )
+    else:
+        status = 'healthy'
+        summary = (
+            f"Model distribution is stable (PSI={psi:.3f}, Error Ratio={drift_ratio:.2f}x). "
+            f"Recent demand aligns closely with training distribution."
+        )
+
+    return {
+        'psi_score': round(psi, 4),
+        'recent_rmse': round(recent_rmse, 3),
+        'drift_ratio': round(drift_ratio, 2),
+        'drift_status': status,
+        'drift_summary': summary,
+    }
+
+
+def simulate_what_if_scenario(
+    sku_items,
+    lead_time_delta_days=0,
+    service_level='0.95',
+    demand_lift_pct=0.0,
+    horizon_weeks=8,
+    today=None,
+):
+    """Run instant What-If supply-chain simulation across one or more SKUs."""
+    lift_mult = max(0.1, 1.0 + (float(demand_lift_pct or 0.0) / 100.0))
+    lt_delta = int(lead_time_delta_days or 0)
+
+    total_base_cost = 0.0
+    total_sim_cost = 0.0
+    total_base_units = 0.0
+    total_sim_units = 0.0
+    sim_critical = 0
+    sim_high = 0
+    per_sku = {}
+
+    for item in sku_items:
+        base_lt = int(item.get('lead_time_days', 7) or 7)
+        sim_lt = max(1, base_lt + lt_delta)
+        base_wk = float(item.get('forecast_weekly_avg', 0.0))
+        sim_wk = base_wk * lift_mult
+        sim_total = float(item.get('forecast_total_qty', 0.0)) * lift_mult
+        # Estimate residual std from baseline safety stock or 20% of weekly demand
+        base_ss = float(item.get('ai_safety_stock', 0.0))
+        base_z = SERVICE_LEVEL_Z.get(str(item.get('base_service_level', '0.95')), 1.645)
+        est_resid = (
+            base_ss / max(base_z * math.sqrt(base_lt / 7.0), 0.1)
+            if base_ss > 0
+            else max(base_wk * 0.2, 0.5)
+        )
+        sim_resid = est_resid * math.sqrt(lift_mult)
+
+        sim_risk = compute_inventory_risk(
+            qty_on_hand=item.get('qty_on_hand', 0.0),
+            qty_incoming=item.get('qty_incoming', 0.0),
+            lead_time_days=sim_lt,
+            forecast_weekly_avg=sim_wk,
+            forecast_total_qty=sim_total,
+            resid_std=sim_resid,
+            horizon_weeks=horizon_weeks,
+            service_level=service_level,
+            today=today,
+        )
+
+        unit_cost = float(item.get('unit_cost', 0.0))
+        base_order = float(item.get('recommended_order_qty', 0.0))
+        sim_order = float(sim_risk['recommended_order_qty'])
+        base_cost = base_order * unit_cost
+        sim_cost = sim_order * unit_cost
+
+        total_base_cost += base_cost
+        total_sim_cost += sim_cost
+        total_base_units += base_order
+        total_sim_units += sim_order
+
+        if sim_risk['risk_level'] == 'critical':
+            sim_critical += 1
+        elif sim_risk['risk_level'] == 'high':
+            sim_high += 1
+
+        per_sku[item['id']] = {
+            'sim_lead_time_days': sim_lt,
+            'sim_weekly_avg': round(sim_wk, 1),
+            'sim_safety_stock': round(sim_risk['ai_safety_stock'], 0),
+            'sim_reorder_point': round(sim_risk['ai_reorder_point'], 0),
+            'sim_order_qty': round(sim_order, 0),
+            'sim_order_cost': round(sim_cost, 2),
+            'sim_days_of_supply': sim_risk['days_of_supply'],
+            'sim_stockout_date': str(sim_risk['stockout_date']) if sim_risk['stockout_date'] else '',
+            'sim_risk_score': sim_risk['stockout_risk_score'],
+            'sim_risk_level': sim_risk['risk_level'],
+            'delta_order_qty': round(sim_order - base_order, 0),
+            'delta_order_cost': round(sim_cost - base_cost, 2),
+        }
+
+    return {
+        'params': {
+            'lead_time_delta_days': lt_delta,
+            'service_level': str(service_level),
+            'demand_lift_pct': round(float(demand_lift_pct or 0.0), 1),
+        },
+        'portfolio': {
+            'sim_critical_count': sim_critical,
+            'sim_high_count': sim_high,
+            'base_order_units': round(total_base_units, 0),
+            'sim_order_units': round(total_sim_units, 0),
+            'delta_order_units': round(total_sim_units - total_base_units, 0),
+            'base_working_capital': round(total_base_cost, 2),
+            'sim_working_capital': round(total_sim_cost, 2),
+            'delta_working_capital': round(total_sim_cost - total_base_cost, 2),
+        },
+        'per_sku': per_sku,
+    }
+
+
+def generate_executive_briefing(summary, provider='auto', api_key=None, ollama_url=None, ollama_model='llama3.2'):
+    """Generate an executive supply-chain briefing via pluggable LLM (Gemini / Ollama) or deterministic engine."""
+    import json as _json
+    import urllib.request
+
+    sym = summary.get('currency_symbol', '$')
+    model_name = summary.get('model_name', 'Champion Model')
+    algo = summary.get('algorithm_label', 'AutoML')
+    mape = summary.get('mape', 0.0)
+    r2 = summary.get('r2_score', 0.0)
+    crit = summary.get('critical_count', 0)
+    high = summary.get('high_count', 0)
+    total_skus = summary.get('total_skus', 0)
+    spend = summary.get('suggested_cost', 0.0)
+    rebal_count = summary.get('rebalance_count', 0)
+    rebal_savings = summary.get('rebalance_savings', 0.0)
+    drift_status = summary.get('drift_status', 'healthy')
+    psi_score = summary.get('psi_score', 0.0)
+    top_critical = summary.get('top_critical_skus', [])
+
+    prompt = (
+        "You are a VP of Supply Chain AI Advisor. Write a concise, executive 4-bullet briefing "
+        "(under 180 words, plain markdown) using these live Odoo 19 ML metrics:\n"
+        f"- Champion Model: {model_name} ({algo}), sMAPE={mape}%, R2={r2}, Drift={drift_status} (PSI={psi_score})\n"
+        f"- Risk Exposure: {crit} Critical and {high} High-Risk SKUs out of {total_skus} tracked\n"
+        f"- Suggested Replenishment Spend: {sym}{spend:,.0f}\n"
+        f"- Multi-Warehouse Rebalancing Opportunities: {rebal_count} SKUs (potential zero-cost savings {sym}{rebal_savings:,.0f})\n"
+        f"- Top Urgent SKUs: {_json.dumps(top_critical[:4])}\n"
+        "Include concrete next actions for procurement and warehouse ops."
+    )
+
+    used_provider = 'deterministic'
+    if provider in ('gemini', 'auto') and api_key:
+        try:
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"gemini-2.0-flash:generateContent?key={api_key}"
+            )
+            body = _json.dumps({
+                'contents': [{'parts': [{'text': prompt}]}],
+                'generationConfig': {'temperature': 0.3, 'maxOutputTokens': 350},
+            }).encode('utf-8')
+            req = urllib.request.Request(url, data=body, headers={'Content-Type': 'application/json'})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = _json.loads(resp.read().decode('utf-8'))
+                text = data['candidates'][0]['content']['parts'][0]['text'].strip()
+                if text:
+                    return {'provider': 'gemini', 'memo': text}
+        except Exception:
+            pass
+
+    if provider in ('ollama', 'auto') and ollama_url:
+        try:
+            url = f"{ollama_url.rstrip('/')}/api/generate"
+            body = _json.dumps({
+                'model': ollama_model,
+                'prompt': prompt,
+                'stream': False,
+            }).encode('utf-8')
+            req = urllib.request.Request(url, data=body, headers={'Content-Type': 'application/json'})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = _json.loads(resp.read().decode('utf-8'))
+                text = (data.get('response') or '').strip()
+                if text:
+                    return {'provider': 'ollama', 'memo': text}
+        except Exception:
+            pass
+
+    # Built-in deterministic executive briefing engine (always available offline & in tests)
+    urgent_lines = []
+    for item in top_critical[:3]:
+        urgent_lines.append(
+            f"{item['name']} ({item['abc_xyz']}, {item['days_of_supply']}d supply, order {int(item['order_qty'])} units)"
+        )
+    urgent_str = '; '.join(urgent_lines) if urgent_lines else 'No immediate stockout emergencies.'
+
+    rebal_line = (
+        f"Execute {rebal_count} zero-cost internal warehouse transfer(s) first to save {sym}{rebal_savings:,.0f} "
+        f"in immediate vendor spend before releasing external RFQs."
+        if rebal_count > 0
+        else "No excess inter-warehouse stock available for transfer; proceed directly with consolidated vendor RFQs."
+    )
+
+    drift_line = (
+        f"Model health is {drift_status.upper()} (PSI={psi_score:.3f}, sMAPE={mape}%, R²={r2}). "
+        + ("Schedule an immediate AutoML retrain to recalibrate for recent demand shifts."
+           if drift_status != 'healthy'
+           else "Forecast calibration remains reliable for automated replenishment.")
+    )
+
+    memo = (
+        f"### Executive Supply-Chain Briefing — {model_name}\n\n"
+        f"1. **Stockout Exposure:** {crit} Critical and {high} High-Risk SKUs detected across {total_skus} monitored items. "
+        f"Top priorities: {urgent_str}\n"
+        f"2. **Working Capital & Rebalancing:** Total recommended replenishment spend is **{sym}{spend:,.0f}**. {rebal_line}\n"
+        f"3. **ML Model & Drift Health:** Champion **{algo}** — {drift_line}\n"
+        f"4. **Recommended Action Plan:** (a) Trigger inter-warehouse transfers for rebalancable SKUs, "
+        f"(b) Run Batch Create RFQs for remaining Critical/High items, and (c) Sync AI Reorder Rules to lock in updated safety buffers."
+    )
+    return {'provider': used_provider, 'memo': memo}

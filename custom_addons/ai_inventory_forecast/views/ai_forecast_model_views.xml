@@ -35,6 +35,10 @@
                             invisible="state != 'trained'"/>
                     <button name="action_run_forecasts" type="object" string="Run All Forecasts" class="btn-primary"
                             invisible="state not in ('trained', 'active')"/>
+                    <button name="action_check_drift" type="object" string="Check Drift (PSI)" class="btn-secondary"
+                            invisible="state not in ('trained', 'active')"/>
+                    <button name="action_generate_executive_memo" type="object" string="Generate AI Memo" class="btn-secondary"
+                            invisible="state not in ('trained', 'active')"/>
                     <button name="action_archive_model" type="object" string="Archive"
                             invisible="state == 'archived'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,trained,active"/>
@@ -79,9 +83,22 @@
                             <field name="trained_at"/>
                         </group>
                     </group>
-                    <group string="Model Explainability &amp; Artifact">
-                        <field name="top_features_summary"/>
-                        <field name="model_filename" readonly="1"/>
+                    <group>
+                        <group string="Model Explainability &amp; Artifact">
+                            <field name="top_features_summary"/>
+                            <field name="model_filename" readonly="1"/>
+                        </group>
+                        <group string="Model Drift &amp; Health Monitor">
+                            <field name="drift_status" widget="badge"
+                                   decoration-success="drift_status == 'healthy'"
+                                   decoration-warning="drift_status == 'warning'"
+                                   decoration-danger="drift_status == 'drifted'"/>
+                            <field name="psi_score"/>
+                            <field name="recent_rmse"/>
+                            <field name="drift_ratio"/>
+                            <field name="drift_summary"/>
+                            <field name="last_drift_check"/>
+                        </group>
                     </group>
                     <notebook>
                         <page string="SKU Forecasts">
@@ -104,6 +121,13 @@
                                     <field name="replenishment_state" widget="badge"/>
                                 </list>
                             </field>
+                        </page>
+                        <page string="Executive AI Briefing">
+                            <group>
+                                <field name="executive_memo_provider"/>
+                                <field name="executive_memo_at"/>
+                            </group>
+                            <field name="executive_memo" widget="text" readonly="1" nolabel="1"/>
                         </page>
                         <page string="AutoML Benchmark JSON">
                             <field name="benchmark_json" widget="text" readonly="1"/>

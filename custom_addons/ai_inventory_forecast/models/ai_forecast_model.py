@@ -128,10 +128,34 @@ class AiForecastModel(models.Model):
     model_binary = fields.Binary(string='Serialized ML Artifact', attachment=True, readonly=True)
     model_filename = fields.Char(string='Artifact Filename', readonly=True)
 
+    # v2.0 Model Drift & Health Monitor
+    psi_score = fields.Float(string='Drift PSI', digits=(6, 4), readonly=True)
+    recent_rmse = fields.Float(string='Recent 4w RMSE', digits=(10, 3), readonly=True)
+    drift_ratio = fields.Float(string='Error Drift Ratio', digits=(6, 2), readonly=True, default=1.0)
+    drift_status = fields.Selection(
+        selection=[
+            ('healthy', 'Healthy'),
+            ('warning', 'Moderate Shift'),
+            ('drifted', 'Drift Detected'),
+        ],
+        string='Drift Health',
+        default='healthy',
+        readonly=True,
+        tracking=True,
+    )
+    drift_summary = fields.Char(string='Drift Diagnostics', readonly=True)
+    last_drift_check = fields.Datetime(string='Last Drift Check', readonly=True)
+
+    # v2.0 Executive Supply-Chain AI Memo
+    executive_memo = fields.Text(string='Executive AI Briefing', readonly=True)
+    executive_memo_provider = fields.Char(string='Briefing Provider', readonly=True)
+    executive_memo_at = fields.Datetime(string='Briefing Generated At', readonly=True)
+
     forecast_ids = fields.One2many('ai.demand.forecast', 'model_id', string='Product Forecasts')
     forecast_count = fields.Integer(string='Forecasts', compute='_compute_counts')
     critical_count = fields.Integer(string='Critical SKUs', compute='_compute_counts')
     suggested_rfq_count = fields.Integer(string='Suggested RFQs', compute='_compute_counts')
+    rebalance_count = fields.Integer(string='Rebalance Opportunities', compute='_compute_counts')
 
     _lookback_positive = models.Constraint(
         'CHECK(lookback_weeks >= 8 AND lookback_weeks <= 260)',
@@ -170,6 +194,9 @@ class AiForecastModel(models.Model):
             rec.critical_count = len(forecasts.filtered(lambda f: f.risk_level == 'critical'))
             rec.suggested_rfq_count = len(
                 forecasts.filtered(lambda f: f.replenishment_state == 'suggested')
+            )
+            rec.rebalance_count = len(
+                forecasts.filtered(lambda f: f.rebalance_available_qty > 0 and not f.transfer_picking_id)
             )
 
     @api.constrains('lookback_weeks', 'horizon_weeks')
@@ -347,6 +374,13 @@ class AiForecastModel(models.Model):
             # Remove previous forecasts for this model to keep clean snapshot
             rec.forecast_ids.unlink()
 
+            # Discover company warehouses for Multi-Warehouse Rebalancing
+            all_warehouses = self.env['stock.warehouse'].search(
+                [('company_id', '=', rec.company_id.id)], order='id asc'
+            )
+            target_wh = rec.warehouse_id or all_warehouses[:1]
+            other_warehouses = all_warehouses.filtered(lambda w: w.id != target_wh.id) if target_wh else self.env['stock.warehouse']
+
             top_drivers = artifact.get('feature_importances', [])[:3]
             top_driver_str = ', '.join(
                 f"{d['label']} ({d['importance']:.0f}%)" for d in top_drivers
@@ -357,9 +391,9 @@ class AiForecastModel(models.Model):
                 fres = raw_results[product.id]
                 cls_info = clusters[product.id]
 
-                # Warehouse-aware stock quantities
+                # Warehouse-aware stock quantities (for target warehouse when multi-warehouse exists)
                 prod_ctx = product.with_context(
-                    warehouse_id=rec.warehouse_id.id if rec.warehouse_id else False
+                    warehouse_id=target_wh.id if target_wh else False
                 )
                 qty_on_hand = prod_ctx.qty_available
                 qty_incoming = prod_ctx.incoming_qty
@@ -380,8 +414,33 @@ class AiForecastModel(models.Model):
                     today=today,
                 )
 
+                # Multi-Warehouse Excess Stock Rebalancing check
+                unit_cost = product.standard_price or (seller.price if seller else 0.0)
+                rebal_wh = False
+                rebal_qty = 0.0
+                if risk['recommended_order_qty'] > 0 and other_warehouses:
+                    best_excess = 0.0
+                    # Keep a small reserve at the donor warehouse
+                    donor_reserve = max(10.0, round(fres['forecast_weekly_avg'] * 0.5, 0))
+                    for owh in other_warehouses:
+                        o_qty = product.with_context(warehouse_id=owh.id).qty_available
+                        excess = max(0.0, float(int(o_qty - donor_reserve)))
+                        if excess > best_excess:
+                            best_excess = excess
+                            rebal_wh = owh
+                    if rebal_wh and best_excess >= 5.0:
+                        rebal_qty = min(risk['recommended_order_qty'], best_excess)
+
+                rebal_savings = round(rebal_qty * unit_cost, 2)
+
                 trend_dir = 'growing' if fres['demand_trend_pct'] > 5 else (
                     'declining' if fres['demand_trend_pct'] < -5 else 'stable'
+                )
+                rebal_note = (
+                    f" Multi-warehouse rebalancing found {rebal_qty:.0f} excess units in {rebal_wh.name} "
+                    f"(potential transfer savings: {rebal_savings:,.0f})."
+                    if rebal_wh and rebal_qty > 0
+                    else ""
                 )
                 explanation = (
                     f"SKU classified as {cls_info['abc_class']}{cls_info['xyz_class']} "
@@ -390,7 +449,7 @@ class AiForecastModel(models.Model):
                     f"averaging {fres['forecast_weekly_avg']:.1f} units/week over the next {rec.horizon_weeks} weeks. "
                     f"With {qty_on_hand:.0f} on hand (+{qty_incoming:.0f} incoming) and a {lead_time_days}-day lead time, "
                     f"AI recommends a safety stock of {risk['ai_safety_stock']:.0f} units "
-                    f"and a reorder point of {risk['ai_reorder_point']:.0f} units."
+                    f"and a reorder point of {risk['ai_reorder_point']:.0f} units.{rebal_note}"
                 )
 
                 line_commands = []
@@ -417,13 +476,12 @@ class AiForecastModel(models.Model):
                         'upper_bound': frow['upper_bound'],
                     }))
 
-                unit_cost = product.standard_price or (seller.price if seller else 0.0)
                 repl_state = 'suggested' if risk['recommended_order_qty'] > 0 else 'not_needed'
 
                 created_forecasts |= Forecast.create({
                     'model_id': rec.id,
                     'product_id': product.id,
-                    'warehouse_id': rec.warehouse_id.id if rec.warehouse_id else False,
+                    'warehouse_id': target_wh.id if target_wh else False,
                     'company_id': rec.company_id.id,
                     'abc_class': cls_info['abc_class'],
                     'xyz_class': cls_info['xyz_class'],
@@ -444,20 +502,100 @@ class AiForecastModel(models.Model):
                     'stockout_risk_score': risk['stockout_risk_score'],
                     'risk_level': risk['risk_level'],
                     'replenishment_state': repl_state,
+                    'rebalance_source_warehouse_id': rebal_wh.id if rebal_wh and rebal_qty > 0 else False,
+                    'rebalance_available_qty': rebal_qty,
+                    'rebalance_savings_amount': rebal_savings,
                     'explanation_text': explanation,
                     'top_driver_summary': top_driver_str,
                     'line_ids': line_commands,
                 })
 
+            # Automatically run drift health check after forecast refresh
+            rec.action_check_drift()
+
             rec.message_post(
                 body=_(
-                    "Generated <b>%s</b> SKU demand forecasts (%s critical stockout alerts)."
+                    "Generated <b>%s</b> SKU demand forecasts (%s critical alerts, %s rebalancing opportunities)."
                 )
                 % (
                     len(created_forecasts),
                     len(created_forecasts.filtered(lambda f: f.risk_level == 'critical')),
+                    len(created_forecasts.filtered(lambda f: f.rebalance_available_qty > 0)),
                 )
             )
+        return True
+
+    def action_check_drift(self):
+        """Evaluate Population Stability Index (PSI) and rolling error drift ratio."""
+        for rec in self:
+            if not rec.model_binary:
+                raise UserError(_('Please train the model before running a drift check.'))
+            artifact = ml_engine.load_artifact(rec.model_binary)
+            series_map = rec._extract_weekly_sales_series()
+            drift = ml_engine.compute_population_drift(
+                series_map, artifact, baseline_rmse=rec.rmse
+            )
+            rec.write({
+                'psi_score': drift['psi_score'],
+                'recent_rmse': drift['recent_rmse'],
+                'drift_ratio': drift['drift_ratio'],
+                'drift_status': drift['drift_status'],
+                'drift_summary': drift['drift_summary'],
+                'last_drift_check': fields.Datetime.now(),
+            })
+        return True
+
+    def action_generate_executive_memo(self):
+        """Generate an executive supply-chain briefing via pluggable LLM or deterministic engine."""
+        ICP = self.env['ir.config_parameter'].sudo()
+        provider = ICP.get_param('ai_inventory_forecast.llm_provider', default='auto')
+        api_key = ICP.get_param('ai_inventory_forecast.gemini_api_key', default='')
+        ollama_url = ICP.get_param('ai_inventory_forecast.ollama_url', default='')
+        ollama_model = ICP.get_param('ai_inventory_forecast.ollama_model', default='llama3.2')
+
+        for rec in self:
+            forecasts = rec.forecast_ids
+            critical = forecasts.filtered(lambda f: f.risk_level == 'critical')
+            high = forecasts.filtered(lambda f: f.risk_level == 'high')
+            suggested = forecasts.filtered(lambda f: f.replenishment_state == 'suggested')
+            rebal = forecasts.filtered(lambda f: f.rebalance_available_qty > 0 and not f.transfer_picking_id)
+
+            summary = {
+                'currency_symbol': rec.company_id.currency_id.symbol or '$',
+                'model_name': rec.name,
+                'algorithm_label': ALGO_LABELS.get(rec.selected_algorithm, rec.selected_algorithm or 'AutoML'),
+                'mape': round(rec.mape, 2),
+                'r2_score': round(rec.r2_score, 3),
+                'critical_count': len(critical),
+                'high_count': len(high),
+                'total_skus': len(forecasts),
+                'suggested_cost': round(sum(suggested.mapped('estimated_order_cost')), 2),
+                'rebalance_count': len(rebal),
+                'rebalance_savings': round(sum(rebal.mapped('rebalance_savings_amount')), 2),
+                'drift_status': rec.drift_status or 'healthy',
+                'psi_score': round(rec.psi_score, 4),
+                'top_critical_skus': [
+                    {
+                        'name': f.product_id.display_name,
+                        'abc_xyz': f.abc_xyz,
+                        'days_of_supply': round(f.days_of_supply, 1),
+                        'order_qty': round(f.recommended_order_qty, 0),
+                    }
+                    for f in critical[:4]
+                ],
+            }
+            res = ml_engine.generate_executive_briefing(
+                summary,
+                provider=provider,
+                api_key=api_key,
+                ollama_url=ollama_url,
+                ollama_model=ollama_model,
+            )
+            rec.write({
+                'executive_memo': res['memo'],
+                'executive_memo_provider': res['provider'],
+                'executive_memo_at': fields.Datetime.now(),
+            })
         return True
 
     def action_view_forecasts(self):

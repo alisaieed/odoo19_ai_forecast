@@ -37,6 +37,8 @@
         <field name="arch" type="xml">
             <form string="AI Product Demand Forecast">
                 <header>
+                    <button name="action_create_internal_transfer" type="object" string="Create Internal Transfer" class="btn-info"
+                            invisible="rebalance_available_qty &lt;= 0 or transfer_picking_id"/>
                     <button name="action_create_rfq" type="object" string="Create Replenishment RFQ" class="btn-primary"
                             invisible="recommended_order_qty &lt;= 0 or replenishment_state == 'ordered'"/>
                     <button name="action_apply_reorder_rule" type="object" string="Sync Odoo Reorder Rule" class="btn-secondary"/>
@@ -95,6 +97,10 @@
                             <field name="estimated_order_cost" readonly="1"/>
                             <field name="purchase_order_id" readonly="1" invisible="not purchase_order_id"/>
                             <field name="orderpoint_id" readonly="1" invisible="not orderpoint_id"/>
+                            <field name="rebalance_source_warehouse_id" readonly="1" invisible="not rebalance_source_warehouse_id"/>
+                            <field name="rebalance_available_qty" readonly="1" invisible="rebalance_available_qty &lt;= 0"/>
+                            <field name="rebalance_savings_amount" readonly="1" invisible="rebalance_available_qty &lt;= 0"/>
+                            <field name="transfer_picking_id" readonly="1" invisible="not transfer_picking_id"/>
                             <field name="currency_id" invisible="1"/>
                         </group>
                     </group>
@@ -195,6 +201,7 @@
                 <filter name="filter_critical" string="Critical Risk" domain="[('risk_level', '=', 'critical')]"/>
                 <filter name="filter_high" string="High Risk" domain="[('risk_level', '=', 'high')]"/>
                 <filter name="filter_suggested" string="RFQ Suggested" domain="[('replenishment_state', '=', 'suggested')]"/>
+                <filter name="filter_rebalance" string="Rebalancable (Excess WH)" domain="[('rebalance_available_qty', '&gt;', 0), ('transfer_picking_id', '=', False)]"/>
                 <separator/>
                 <filter name="group_risk" string="Risk Level" context="{'group_by': 'risk_level'}"/>
                 <filter name="group_abc_xyz" string="ABC/XYZ" context="{'group_by': 'abc_xyz'}"/>

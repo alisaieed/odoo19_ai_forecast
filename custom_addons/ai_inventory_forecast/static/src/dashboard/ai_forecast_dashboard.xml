@@ -10,37 +10,124 @@
                             <i class="fa fa-bolt"/>
                         </span>
                         <div>
-                            <h2 class="ai_main_title">AI Demand Forecast Command Center</h2>
+                            <h2 class="ai_main_title">AI Demand Forecast Command Center <span class="ai_v2_tag">v2.0</span></h2>
                             <div class="ai_subtitle" t-if="state.data and state.data.has_model">
                                 <span class="ai_pill ai_pill_champion">
                                     <i class="fa fa-trophy me-1"/>
                                     <t t-esc="state.data.model.algorithm_label"/>
+                                </span>
+                                <span t-attf-class="ai_pill ai_pill_drift_{{ state.data.model.drift_status }}"
+                                      t-att-title="state.data.model.drift_summary">
+                                    <i class="fa fa-heartbeat me-1"/>
+                                    Drift: <t t-esc="state.data.model.drift_status"/> (PSI <t t-esc="state.data.model.psi_score"/>)
                                 </span>
                                 <span class="ai_meta_sep">·</span>
                                 <span><t t-esc="state.data.model.name"/></span>
                                 <span class="ai_meta_sep">·</span>
                                 <span>Horizon: <strong><t t-esc="state.data.model.horizon_weeks"/>w</strong></span>
                                 <span class="ai_meta_sep">·</span>
-                                <span>Service Level: <strong><t t-esc="state.data.model.service_level"/></strong></span>
-                                <span class="ai_meta_sep" t-if="state.data.model.trained_at">·</span>
-                                <span t-if="state.data.model.trained_at">Trained: <t t-esc="state.data.model.trained_at"/></span>
+                                <span>Service: <strong><t t-esc="state.data.model.service_level"/></strong></span>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="ai_header_actions">
-                    <button class="btn btn-outline-secondary btn-sm" t-on-click="onOpenModelRegistry">
-                        <i class="fa fa-sliders me-1"/>Model Registry
+                    <button t-attf-class="btn btn-sm {{ state.showWhatIf ? 'btn-warning' : 'btn-outline-secondary' }}"
+                            t-on-click="onToggleWhatIf"
+                            t-if="state.data and state.data.has_model">
+                        <i class="fa fa-flask me-1"/>What-If Simulator
+                    </button>
+                    <button t-attf-class="btn btn-sm {{ state.showMemo ? 'btn-dark' : 'btn-outline-secondary' }}"
+                            t-on-click="onToggleMemo"
+                            t-if="state.data and state.data.has_model">
+                        <i class="fa fa-file-text-o me-1"/>Executive Memo
                     </button>
                     <button class="btn btn-outline-primary btn-sm" t-on-click="onOpenBatchWizard"
                             t-if="state.data and state.data.has_model">
-                        <i class="fa fa-shopping-cart me-1"/>Batch Create RFQs
+                        <i class="fa fa-shopping-cart me-1"/>Batch RFQs
                     </button>
                     <button class="btn btn-primary btn-sm" t-on-click="onRetrainChampion" t-att-disabled="state.retraining">
                         <i t-attf-class="fa {{ state.retraining ? 'fa-spinner fa-spin' : 'fa-refresh' }} me-1"/>
                         <t t-if="state.retraining">Training ML...</t>
-                        <t t-else="">Retrain &amp; Refresh AI</t>
+                        <t t-else="">Retrain AI</t>
                     </button>
+                </div>
+            </div>
+
+            <!-- Executive AI Memo Drawer -->
+            <div class="ai_memo_drawer" t-if="state.showMemo and state.data and state.data.has_model">
+                <div class="ai_memo_header">
+                    <div>
+                        <strong><i class="fa fa-magic text-primary me-2"/>Executive Supply-Chain AI Briefing</strong>
+                        <span class="ai_chip ms-2" t-if="state.data.model.executive_memo_provider">
+                            Engine: <t t-esc="state.data.model.executive_memo_provider"/>
+                        </span>
+                        <span class="text-muted small ms-2" t-if="state.data.model.executive_memo_at">
+                            Generated <t t-esc="state.data.model.executive_memo_at"/>
+                        </span>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-primary btn-xs" t-on-click="onGenerateMemo" t-att-disabled="state.generatingMemo">
+                            <i t-attf-class="fa {{ state.generatingMemo ? 'fa-spinner fa-spin' : 'fa-refresh' }} me-1"/>Regenerate
+                        </button>
+                        <button class="btn btn-outline-secondary btn-xs" t-on-click="onToggleMemo">Close</button>
+                    </div>
+                </div>
+                <pre class="ai_memo_body" t-if="state.data.model.executive_memo"><t t-esc="state.data.model.executive_memo"/></pre>
+                <div class="text-muted small py-2" t-else="">Generating executive supply-chain briefing...</div>
+            </div>
+
+            <!-- Interactive What-If Scenario Simulator Panel -->
+            <div class="ai_whatif_panel" t-if="state.showWhatIf and state.data and state.data.has_model">
+                <div class="ai_whatif_header">
+                    <div>
+                        <strong><i class="fa fa-flask text-warning me-2"/>Interactive What-If Supply-Chain Simulator</strong>
+                        <span class="text-muted small ms-2">Stress-test lead times, promo demand surges &amp; service levels live</span>
+                    </div>
+                    <button class="btn btn-outline-secondary btn-xs" t-on-click="onResetWhatIf">Reset Baseline</button>
+                </div>
+                <div class="ai_whatif_grid">
+                    <div class="ai_slider_group">
+                        <label>
+                            Supplier Lead Time Shift:
+                            <strong><t t-if="state.simLeadTimeDelta >= 0">+</t><t t-esc="state.simLeadTimeDelta"/> days</strong>
+                        </label>
+                        <input type="range" min="-7" max="21" step="1" class="form-range"
+                               t-model="state.simLeadTimeDelta" t-on-change="onWhatIfChange"/>
+                    </div>
+                    <div class="ai_slider_group">
+                        <label>
+                            Promo / Demand Lift:
+                            <strong><t t-if="state.simDemandLift >= 0">+</t><t t-esc="state.simDemandLift"/>%</strong>
+                        </label>
+                        <input type="range" min="-30" max="100" step="5" class="form-range"
+                               t-model="state.simDemandLift" t-on-change="onWhatIfChange"/>
+                    </div>
+                    <div class="ai_slider_group">
+                        <label>Target Service Level:</label>
+                        <select class="form-select form-select-sm" t-model="state.simServiceLevel" t-on-change="onWhatIfChange">
+                            <option value="0.90">90% (Standard)</option>
+                            <option value="0.95">95% (High)</option>
+                            <option value="0.98">98% (Critical)</option>
+                            <option value="0.99">99% (Mission-Critical)</option>
+                        </select>
+                    </div>
+                    <div class="ai_sim_impact" t-if="state.simResult and state.simResult.portfolio">
+                        <div class="sim_stat">
+                            <span class="sim_lbl">Sim Critical SKUs</span>
+                            <strong class="text-danger"><t t-esc="state.simResult.portfolio.sim_critical_count"/></strong>
+                        </div>
+                        <div class="sim_stat">
+                            <span class="sim_lbl">Working Capital</span>
+                            <strong><t t-esc="formatCurrency(state.simResult.portfolio.sim_working_capital)"/></strong>
+                        </div>
+                        <div class="sim_stat">
+                            <span class="sim_lbl">Capital Delta</span>
+                            <strong t-attf-class="{{ state.simResult.portfolio.delta_working_capital > 0 ? 'text-danger' : 'text-success' }}">
+                                <t t-if="state.simResult.portfolio.delta_working_capital > 0">+</t><t t-esc="formatCurrency(state.simResult.portfolio.delta_working_capital)"/>
+                            </strong>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -54,7 +141,7 @@
             <div class="ai_empty_state" t-elif="state.data and !state.data.has_model">
                 <i class="fa fa-line-chart fa-3x text-primary mb-3"/>
                 <h4>No Trained AI Forecast Model Yet</h4>
-                <p class="text-muted">Click <strong>Retrain &amp; Refresh AI</strong> above to run AutoML Arena on your historical sales orders.</p>
+                <p class="text-muted">Click <strong>Retrain AI</strong> above to run AutoML Arena on your historical sales orders.</p>
                 <button class="btn btn-primary mt-2" t-on-click="onRetrainChampion">
                     <i class="fa fa-play me-1"/>Train First Champion Model
                 </button>
@@ -62,22 +149,26 @@
 
             <!-- Main Dashboard Content -->
             <div class="ai_dashboard_body" t-elif="state.data and state.data.has_model">
-                <!-- KPI Cards Row -->
+                <!-- KPI Cards Row (5 Executive Cards) -->
                 <div class="ai_kpi_grid">
                     <div class="ai_kpi_card kpi_critical" t-on-click="() => this.onSelectFilter('critical')">
                         <div class="ai_kpi_label">Critical Stockout Risk</div>
                         <div class="ai_kpi_value text-danger">
                             <t t-esc="state.data.kpis.critical_count"/>
                         </div>
-                        <div class="ai_kpi_foot">Immediate replenishment needed</div>
+                        <div class="ai_kpi_foot">
+                            + <strong><t t-esc="state.data.kpis.high_count"/></strong> High Risk SKUs
+                        </div>
                     </div>
 
-                    <div class="ai_kpi_card kpi_high" t-on-click="() => this.onSelectFilter('high')">
-                        <div class="ai_kpi_label">High Risk SKUs</div>
-                        <div class="ai_kpi_value text-warning">
-                            <t t-esc="state.data.kpis.high_count"/>
+                    <div class="ai_kpi_card kpi_rebalance" t-on-click="() => this.onSelectFilter('rebalance')">
+                        <div class="ai_kpi_label">Multi-WH Rebalancing</div>
+                        <div class="ai_kpi_value text-info">
+                            <t t-esc="state.data.kpis.rebalance_count"/>
                         </div>
-                        <div class="ai_kpi_foot">Approaching AI reorder point</div>
+                        <div class="ai_kpi_foot">
+                            Zero-cost savings: <strong><t t-esc="formatCurrency(state.data.kpis.rebalance_savings)"/></strong>
+                        </div>
                     </div>
 
                     <div class="ai_kpi_card kpi_rfq" t-on-click="() => this.onSelectFilter('suggested')">
@@ -101,12 +192,12 @@
                     </div>
 
                     <div class="ai_kpi_card kpi_accuracy" t-on-click="onOpenModelRegistry">
-                        <div class="ai_kpi_label">Champion Accuracy (sMAPE)</div>
+                        <div class="ai_kpi_label">Model Accuracy &amp; Drift</div>
                         <div class="ai_kpi_value text-success">
-                            <t t-esc="state.data.model.mape"/>%
+                            R² <t t-esc="state.data.model.r2_score"/>
                         </div>
                         <div class="ai_kpi_foot">
-                            R² = <strong><t t-esc="state.data.model.r2_score"/></strong> · RMSE = <t t-esc="state.data.model.rmse"/>
+                            sMAPE <strong><t t-esc="state.data.model.mape"/>%</strong> · PSI <strong><t t-esc="state.data.model.psi_score"/></strong>
                         </div>
                     </div>
                 </div>
@@ -126,6 +217,10 @@
                                     </span>
                                     <span class="ai_chip"><t t-esc="state.data.selected_forecast.abc_xyz"/></span>
                                     <span class="ai_chip"><t t-esc="state.data.selected_forecast.cluster"/></span>
+                                    <span class="ai_chip" t-if="state.data.selected_forecast.rebalance_qty > 0 and !state.data.selected_forecast.transfer_picking_id">
+                                        <i class="fa fa-exchange text-info me-1"/>
+                                        <t t-esc="state.data.selected_forecast.rebalance_qty"/>u in <t t-esc="state.data.selected_forecast.rebalance_source_name"/>
+                                    </span>
                                     <span class="ai_chip">
                                         Trend:
                                         <strong t-attf-class="{{ state.data.selected_forecast.demand_trend_pct >= 0 ? 'text-success' : 'text-danger' }}">
@@ -138,13 +233,15 @@
                                 <span class="legend_item"><span class="dot dot_actual"/>Actual</span>
                                 <span class="legend_item"><span class="dot dot_pred"/>AI Forecast</span>
                                 <span class="legend_item"><span class="dot dot_ci"/>95% CI</span>
+                                <span class="legend_item" t-if="chartGeometry and chartGeometry.simPath">
+                                    <span class="dot dot_sim"/>What-If
+                                </span>
                             </div>
                         </div>
 
                         <!-- Pure SVG Actual vs AI Forecast Chart -->
                         <div class="ai_svg_wrapper" t-if="chartGeometry" t-on-mouseleave="onLeaveChart">
                             <svg t-attf-viewBox="0 0 {{ chartGeometry.W }} {{ chartGeometry.H }}" class="ai_chart_svg">
-                                <!-- Horizontal Grid Lines -->
                                 <t t-foreach="chartGeometry.yTicks" t-as="tick" t-key="tick.val">
                                     <line t-att-x1="chartGeometry.padL" t-att-x2="chartGeometry.W - chartGeometry.padR"
                                           t-att-y1="tick.y" t-att-y2="tick.y" class="chart_grid_line"/>
@@ -153,7 +250,6 @@
                                     </text>
                                 </t>
 
-                                <!-- Forecast Start Vertical Divider -->
                                 <t t-if="chartGeometry.dividerX">
                                     <line t-att-x1="chartGeometry.dividerX" t-att-x2="chartGeometry.dividerX"
                                           t-att-y1="chartGeometry.padT" t-att-y2="chartGeometry.H - chartGeometry.padB"
@@ -163,24 +259,19 @@
                                     </text>
                                 </t>
 
-                                <!-- 95% Prediction Interval Band -->
                                 <path t-if="chartGeometry.bandPath" t-att-d="chartGeometry.bandPath" class="chart_ci_band"/>
-
-                                <!-- AI Predicted / Fitted Line -->
                                 <path t-att-d="chartGeometry.predPath" class="chart_pred_line"/>
-
-                                <!-- Historical Actual Demand Line -->
+                                <path t-if="chartGeometry.simPath" t-att-d="chartGeometry.simPath" class="chart_sim_line"/>
                                 <path t-if="chartGeometry.actualPath" t-att-d="chartGeometry.actualPath" class="chart_actual_line"/>
 
-                                <!-- Data Points + Hover Targets -->
                                 <t t-foreach="chartGeometry.points" t-as="pt" t-key="pt.idx">
                                     <circle t-if="pt.yActual !== null" t-att-cx="pt.x" t-att-cy="pt.yActual" r="3.2" class="chart_actual_dot"/>
                                     <circle t-if="pt.type === 'forecast'" t-att-cx="pt.x" t-att-cy="pt.yPred" r="3.5" class="chart_pred_dot"/>
+                                    <circle t-if="chartGeometry.simPath and pt.ySim !== null" t-att-cx="pt.x" t-att-cy="pt.ySim" r="3.2" class="chart_sim_dot"/>
                                     <circle t-att-cx="pt.x" t-att-cy="pt.yPred" r="10" fill="transparent" class="chart_hit_target"
                                             t-on-mouseenter="() => this.onHoverPoint(pt.idx)"/>
                                 </t>
 
-                                <!-- X-Axis Labels -->
                                 <t t-foreach="chartGeometry.xTicks" t-as="xt" t-key="xt.idx">
                                     <text t-att-x="xt.x" t-att-y="chartGeometry.H - 10" class="chart_axis_text" text-anchor="middle">
                                         <t t-esc="xt.label"/>
@@ -188,7 +279,6 @@
                                 </t>
                             </svg>
 
-                            <!-- Hover Tooltip Bar -->
                             <div class="ai_chart_tooltip" t-if="hoveredPoint">
                                 <strong><t t-esc="hoveredPoint.label"/></strong>
                                 <span class="mx-2">|</span>
@@ -196,13 +286,16 @@
                                     Actual: <strong><t t-esc="hoveredPoint.actual"/></strong> ·
                                 </t>
                                 AI Predicted: <strong><t t-esc="hoveredPoint.predicted"/></strong>
+                                <t t-if="chartGeometry.simPath and hoveredPoint.simPred !== null">
+                                    · What-If: <strong class="text-warning"><t t-esc="hoveredPoint.simPred"/></strong>
+                                </t>
                                 <span class="text-muted ms-2">
                                     (95% CI: <t t-esc="hoveredPoint.lower"/> – <t t-esc="hoveredPoint.upper"/>)
                                 </span>
                             </div>
                         </div>
 
-                        <!-- AI Explainability Box -->
+                        <!-- AI Explainability & What-If Delta Box -->
                         <div class="ai_explain_box">
                             <div class="ai_explain_text">
                                 <i class="fa fa-magic text-primary me-2"/>
@@ -212,6 +305,10 @@
                                 <span>Safety Stock: <strong><t t-esc="state.data.selected_forecast.ai_safety_stock"/></strong></span>
                                 <span>Reorder Point: <strong><t t-esc="state.data.selected_forecast.ai_reorder_point"/></strong></span>
                                 <span>Suggested Order: <strong><t t-esc="state.data.selected_forecast.recommended_order_qty"/></strong></span>
+                                <span t-if="selectedSimSku" class="text-warning fw-bold">
+                                    What-If Order: <t t-esc="selectedSimSku.sim_order_qty"/>
+                                    (SS: <t t-esc="selectedSimSku.sim_safety_stock"/>, DoS: <t t-esc="selectedSimSku.sim_days_of_supply"/>d)
+                                </span>
                                 <button class="btn btn-link btn-sm p-0 ms-auto"
                                         t-on-click="(ev) => this.onOpenForecastForm(state.data.selected_forecast.id, ev)">
                                     Open Full Forecast <i class="fa fa-arrow-right ms-1"/>
@@ -222,7 +319,6 @@
 
                     <!-- Right Column: ABC/XYZ Heatmap + AutoML Arena & Feature Drivers -->
                     <div class="ai_right_stack">
-                        <!-- ABC/XYZ 3x3 Matrix -->
                         <div class="ai_panel">
                             <div class="ai_panel_header mb-2">
                                 <div class="ai_panel_title">ABC / XYZ Segmentation Matrix</div>
@@ -250,7 +346,6 @@
                             </div>
                         </div>
 
-                        <!-- AutoML Arena & Feature Importances -->
                         <div class="ai_panel">
                             <div class="ai_panel_header mb-2">
                                 <div class="ai_panel_title">AutoML Arena &amp; Feature Drivers</div>
@@ -296,15 +391,15 @@
                                     t-on-click="() => this.onSelectFilter('all')">All SKUs</button>
                             <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'critical' ? 'active' : '' }}"
                                     t-on-click="() => this.onSelectFilter('critical')">Critical</button>
-                            <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'high' ? 'active' : '' }}"
-                                    t-on-click="() => this.onSelectFilter('high')">High Risk</button>
+                            <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'rebalance' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('rebalance')">Rebalancable</button>
                             <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'suggested' ? 'active' : '' }}"
                                     t-on-click="() => this.onSelectFilter('suggested')">RFQ Suggested</button>
                             <button t-attf-class="ai_filter_btn {{ state.riskFilter === 'low' ? 'active' : '' }}"
                                     t-on-click="() => this.onSelectFilter('low')">Healthy</button>
                         </div>
                         <div class="ai_search_box">
-                            <input type="text" class="form-control form-control-sm" placeholder="Filter SKU, ABC/XYZ, cluster..."
+                            <input type="text" class="form-control form-control-sm" placeholder="Filter SKU, ABC/XYZ, warehouse..."
                                    t-model="state.searchQuery"/>
                         </div>
                     </div>
@@ -315,13 +410,12 @@
                                 <tr>
                                     <th>Product</th>
                                     <th>Class</th>
-                                    <th>Cluster</th>
                                     <th class="text-end">On Hand</th>
                                     <th class="text-end">Wkly Forecast</th>
-                                    <th class="text-end">Trend</th>
                                     <th class="text-end">Safety Stock</th>
                                     <th class="text-end">Days Supply</th>
                                     <th>Stockout Risk</th>
+                                    <th>Rebalance Source</th>
                                     <th class="text-end">Order Qty</th>
                                     <th class="text-end">Action</th>
                                 </tr>
@@ -334,12 +428,8 @@
                                             <t t-esc="row.product_name"/>
                                         </td>
                                         <td><span class="ai_chip"><t t-esc="row.abc_xyz"/></span></td>
-                                        <td class="text-muted small"><t t-esc="row.cluster"/></td>
                                         <td class="text-end"><t t-esc="row.qty_on_hand"/></td>
                                         <td class="text-end fw-semibold"><t t-esc="row.forecast_weekly_avg"/></td>
-                                        <td t-attf-class="text-end {{ row.demand_trend_pct >= 0 ? 'text-success' : 'text-danger' }}">
-                                            <t t-if="row.demand_trend_pct >= 0">+</t><t t-esc="row.demand_trend_pct"/>%
-                                        </td>
                                         <td class="text-end"><t t-esc="row.ai_safety_stock"/></td>
                                         <td class="text-end">
                                             <strong t-attf-class="{{ row.days_of_supply &lt;= 14 ? 'text-danger' : '' }}">
@@ -351,6 +441,15 @@
                                                 <t t-esc="row.risk_level"/> · <t t-esc="row.stockout_risk_score"/>%
                                             </span>
                                         </td>
+                                        <td class="small">
+                                            <t t-if="row.rebalance_qty > 0">
+                                                <span class="text-info fw-semibold">
+                                                    <i class="fa fa-exchange me-1"/>
+                                                    <t t-esc="row.rebalance_qty"/>u (<t t-esc="row.rebalance_source_name"/>)
+                                                </span>
+                                            </t>
+                                            <t t-else=""><span class="text-muted">—</span></t>
+                                        </td>
                                         <td class="text-end fw-bold">
                                             <t t-if="row.recommended_order_qty > 0">
                                                 <t t-esc="row.recommended_order_qty"/>
@@ -358,10 +457,21 @@
                                             <t t-else="">—</t>
                                         </td>
                                         <td class="text-end ai_row_actions">
+                                            <button t-if="row.rebalance_qty > 0 and !row.transfer_picking_id"
+                                                    class="btn btn-info text-white btn-xs me-1"
+                                                    title="Zero-cost internal warehouse transfer"
+                                                    t-on-click="(ev) => this.onCreateTransfer(row.id, ev)">
+                                                Transfer
+                                            </button>
+                                            <button t-elif="row.transfer_picking_id"
+                                                    class="btn btn-outline-info btn-xs me-1"
+                                                    t-on-click="(ev) => this.onOpenTransferPicking(row.transfer_picking_id, ev)">
+                                                <t t-esc="row.transfer_picking_name"/>
+                                            </button>
                                             <button t-if="row.replenishment_state === 'suggested'"
                                                     class="btn btn-primary btn-xs me-1"
                                                     t-on-click="(ev) => this.onCreateRfq(row.id, ev)">
-                                                Create RFQ
+                                                RFQ
                                             </button>
                                             <button t-elif="row.purchase_order_id"
                                                     class="btn btn-outline-success btn-xs me-1"
