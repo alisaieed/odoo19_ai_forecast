@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ai_audit_model_reviewer,ai.audit.model reviewer,model_ai_audit_model,group_ai_audit_reviewer,1,0,0,0
+access_ai_audit_model_controller,ai.audit.model controller,model_ai_audit_model,group_ai_audit_controller,1,1,1,1
+access_ai_audit_case_reviewer,ai.audit.case reviewer,model_ai_audit_case,group_ai_audit_reviewer,1,1,1,0
+access_ai_audit_case_controller,ai.audit.case controller,model_ai_audit_case,group_ai_audit_controller,1,1,1,1

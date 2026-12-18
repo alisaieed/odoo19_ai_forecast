@@ -1,0 +1,462 @@
+.o_ai_audit_dashboard {
+    height: 100%;
+    overflow-y: auto;
+    background: #f4f6fb;
+    padding: 18px 22px 32px;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+    .aud_header_bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+        background: #ffffff;
+        padding: 14px 18px;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .aud_title_row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .aud_brand_icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #dc2626, #4f46e5);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+
+    .aud_main_title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+    }
+
+    .aud_subtitle {
+        font-size: 12px;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 2px;
+    }
+
+    .aud_pill {
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11.5px;
+    }
+
+    .aud_pill_active {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .aud_pill_al {
+        background: #eef2ff;
+        color: #4338ca;
+    }
+
+    .aud_header_actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .aud_empty_state {
+        text-align: center;
+        padding: 64px 20px;
+        background: #ffffff;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+    }
+
+    /* KPI Grid */
+    .aud_kpi_grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 16px;
+    }
+
+    @media (max-width: 1150px) {
+        .aud_kpi_grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .aud_kpi_card {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 14px 16px;
+        border: 1px solid #e2e8f0;
+        border-top: 3px solid #cbd5e1;
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+
+        &:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+        }
+
+        &.kpi_pending { border-top-color: #ef4444; }
+        &.kpi_exposure { border-top-color: #f59e0b; }
+        &.kpi_fraud { border-top-color: #e11d48; }
+        &.kpi_legit { border-top-color: #10b981; }
+        &.kpi_benford { border-top-color: #4f46e5; }
+    }
+
+    .aud_kpi_label {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+
+    .aud_kpi_value {
+        font-size: 25px;
+        font-weight: 800;
+        line-height: 1.2;
+        margin: 4px 0;
+    }
+
+    .aud_text_rose { color: #e11d48; }
+
+    .aud_kpi_foot {
+        font-size: 12px;
+        color: #64748b;
+    }
+
+    /* Main Split Grid */
+    .aud_main_grid {
+        display: grid;
+        grid-template-columns: 1.65fr 1fr;
+        gap: 16px;
+        align-items: start;
+    }
+
+    @media (max-width: 1100px) {
+        .aud_main_grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .aud_left_stack,
+    .aud_right_stack {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .aud_panel {
+        background: #ffffff;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        padding: 16px 18px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    }
+
+    .aud_panel_header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+
+    .aud_panel_title {
+        font-size: 15px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    /* Benford SVG */
+    .aud_legend {
+        display: flex;
+        gap: 12px;
+        font-size: 11.5px;
+        color: #475569;
+
+        .leg_item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .dot_obs { background: #6366f1; }
+        .dot_anom { background: #ef4444; }
+        .dot_exp { background: #0f172a; }
+    }
+
+    .aud_benford_svg {
+        width: 100%;
+        height: auto;
+        display: block;
+
+        .bf_grid {
+            stroke: #e2e8f0;
+            stroke-width: 1;
+        }
+        .bf_axis {
+            fill: #64748b;
+            font-size: 10.5px;
+        }
+        .bf_digit_lbl {
+            fill: #334155;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .bf_bar {
+            fill: rgba(99, 102, 241, 0.72);
+            cursor: pointer;
+            transition: opacity 0.12s ease;
+
+            &:hover { opacity: 0.95; }
+            &.is_anom { fill: rgba(239, 68, 68, 0.85); }
+        }
+        .bf_exp_line {
+            fill: none;
+            stroke: #0f172a;
+            stroke-width: 2.2;
+            stroke-dasharray: 5 3;
+        }
+        .bf_exp_dot {
+            fill: #0f172a;
+            stroke: #ffffff;
+            stroke-width: 1.4;
+        }
+    }
+
+    .aud_tooltip {
+        margin-top: 6px;
+        padding: 6px 12px;
+        background: #0f172a;
+        color: #f8fafc;
+        border-radius: 8px;
+        font-size: 12px;
+        display: inline-block;
+    }
+
+    /* Evidence Panel */
+    .aud_evidence_panel {
+        border-left: 4px solid #ef4444;
+    }
+
+    .aud_flags_list {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin-top: 8px;
+    }
+
+    .aud_flag_item {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: 8px;
+        font-size: 12.5px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+
+        &.sev_critical {
+            background: #fef2f2;
+            border-color: #fecaca;
+            .flag_badge { background: #dc2626; color: #ffffff; }
+        }
+        &.sev_high {
+            background: #fffbeb;
+            border-color: #fde68a;
+            .flag_badge { background: #d97706; color: #ffffff; }
+        }
+        &.sev_medium {
+            background: #f0f9ff;
+            border-color: #bae6fd;
+            .flag_badge { background: #0284c7; color: #ffffff; }
+        }
+    }
+
+    .flag_badge {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 2px 7px;
+        border-radius: 6px;
+        flex-shrink: 0;
+    }
+
+    .aud_evidence_actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    /* Vendor Leaderboard */
+    .aud_vendor_list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .aud_vendor_row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+    }
+
+    .vr_name {
+        font-size: 13px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .vr_meta {
+        font-size: 11.5px;
+        color: #64748b;
+    }
+
+    /* Feature Bars */
+    .aud_feat_row {
+        margin-bottom: 8px;
+    }
+
+    .aud_feat_meta {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11.5px;
+        color: #334155;
+        margin-bottom: 3px;
+    }
+
+    .aud_feat_bar_bg {
+        height: 6px;
+        background: #e2e8f0;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .aud_feat_bar_fill {
+        height: 100%;
+        background: linear-gradient(90deg, #dc2626, #4f46e5);
+        border-radius: 999px;
+    }
+
+    /* Badges & Table */
+    .aud_risk_badge {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 2px 8px;
+        border-radius: 999px;
+        white-space: nowrap;
+
+        &.risk_critical { background: #fee2e2; color: #b91c1c; }
+        &.risk_high { background: #fef3c7; color: #b45309; }
+        &.risk_medium { background: #e0f2fe; color: #0369a1; }
+        &.risk_low { background: #dcfce7; color: #15803d; }
+    }
+
+    .aud_state_badge {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 6px;
+
+        &.st_pending_review { background: #fef3c7; color: #92400e; }
+        &.st_confirmed_fraud { background: #fee2e2; color: #991b1b; }
+        &.st_approved_legitimate { background: #dcfce7; color: #166534; }
+    }
+
+    .aud_table_toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .aud_filter_pills {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .aud_filter_btn {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #475569;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+
+        &.active {
+            background: #0f172a;
+            color: #ffffff;
+            border-color: #0f172a;
+        }
+    }
+
+    .aud_search_box {
+        width: 240px;
+    }
+
+    .aud_case_table {
+        font-size: 12.5px;
+
+        thead th {
+            color: #64748b;
+            font-weight: 700;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-bottom: 2px solid #e2e8f0;
+            padding: 8px 6px;
+        }
+
+        .aud_case_row {
+            cursor: pointer;
+            td {
+                vertical-align: middle;
+                padding: 8px 6px;
+            }
+            &.is_selected {
+                background-color: #eef2ff !important;
+            }
+        }
+    }
+
+    .btn-xs {
+        padding: 2px 8px;
+        font-size: 11px;
+        border-radius: 6px;
+    }
+}

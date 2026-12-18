@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_move_form_ai_audit_guard" model="ir.ui.view">
+        <field name="name">account.move.form.ai.audit.guard</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <header position="inside">
+                <button name="action_scan_ai_audit"
+                        type="object"
+                        string="Scan with AI Audit Guard"
+                        class="btn-secondary"
+                        invisible="move_type not in ('in_invoice', 'in_refund') or state == 'cancel'"/>
+            </header>
+            <div name="button_box" position="inside">
+                <button name="action_open_ai_audit_case"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-shield"
+                        invisible="not ai_audit_case_id">
+                    <span class="o_stat_text">AI Audit Case</span>
+                </button>
+            </div>
+            <notebook position="inside">
+                <page string="AI Fraud Audit" name="ai_fraud_audit"
+                      invisible="move_type not in ('in_invoice', 'in_refund')">
+                    <group>
+                        <group string="AI Audit Guard Assessment">
+                            <field name="ai_audit_state" widget="badge"
+                                   decoration-danger="ai_audit_state in ('quarantined', 'fraud')"
+                                   decoration-success="ai_audit_state in ('cleared', 'approved')"/>
+                            <field name="ai_risk_score" widget="progressbar"/>
+                            <field name="ai_risk_level" widget="badge"
+                                   decoration-danger="ai_risk_level == 'critical'"
+                                   decoration-warning="ai_risk_level == 'high'"
+                                   decoration-info="ai_risk_level == 'medium'"
+                                   decoration-success="ai_risk_level == 'low'"/>
+                        </group>
+                        <group string="Forensic Summary">
+                            <field name="ai_flags_summary"/>
+                            <field name="ai_audit_case_id"/>
+                        </group>
+                    </group>
+                </page>
+            </notebook>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_ai_audit_dashboard" model="ir.actions.client">
+        <field name="name">AI Audit Command Center</field>
+        <field name="tag">ai_audit_guard.dashboard</field>
+    </record>
+
+    <menuitem id="menu_ai_audit_root"
+              name="AI Audit Guard"
+              sequence="43"
+              web_icon="ai_audit_guard,static/description/icon.png"
+              groups="group_ai_audit_reviewer"/>
+
+    <menuitem id="menu_ai_audit_dashboard"
+              name="Audit Command Center"
+              parent="menu_ai_audit_root"
+              action="action_ai_audit_dashboard"
+              sequence="1"/>
+
+    <menuitem id="menu_ai_audit_cases"
+              name="Quarantine Queue"
+              parent="menu_ai_audit_root"
+              action="action_ai_audit_case"
+              sequence="10"/>
+
+    <menuitem id="menu_ai_audit_models"
+              name="ML Audit Models"
+              parent="menu_ai_audit_root"
+              action="action_ai_audit_model"
+              sequence="20"
+              groups="group_ai_audit_controller"/>
+</odoo>

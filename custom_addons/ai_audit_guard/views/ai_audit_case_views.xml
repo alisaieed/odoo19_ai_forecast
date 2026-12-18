@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ai_audit_case_list" model="ir.ui.view">
+        <field name="name">ai.audit.case.list</field>
+        <field name="model">ai.audit.case</field>
+        <field name="arch" type="xml">
+            <list string="AI Audit Quarantine Queue"
+                  decoration-danger="state == 'confirmed_fraud' or (state == 'pending_review' and risk_level == 'critical')"
+                  decoration-warning="state == 'pending_review' and risk_level == 'high'"
+                  decoration-success="state == 'approved_legitimate'">
+                <field name="name"/>
+                <field name="move_id"/>
+                <field name="partner_id"/>
+                <field name="bill_ref"/>
+                <field name="invoice_date"/>
+                <field name="amount_total" sum="Total Exposure"/>
+                <field name="risk_score" widget="progressbar"/>
+                <field name="risk_level" widget="badge"
+                       decoration-danger="risk_level == 'critical'"
+                       decoration-warning="risk_level == 'high'"
+                       decoration-info="risk_level == 'medium'"
+                       decoration-success="risk_level == 'low'"/>
+                <field name="flags_summary"/>
+                <field name="state" widget="badge"
+                       decoration-warning="state == 'pending_review'"
+                       decoration-success="state == 'approved_legitimate'"
+                       decoration-danger="state == 'confirmed_fraud'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_ai_audit_case_form" model="ir.ui.view">
+        <field name="name">ai.audit.case.form</field>
+        <field name="model">ai.audit.case</field>
+        <field name="arch" type="xml">
+            <form string="AI Audit Quarantine Case">
+                <header>
+                    <button name="action_approve_and_post" type="object" string="Approve &amp; Post Bill" class="btn-success"
+                            invisible="state != 'pending_review'"
+                            groups="ai_audit_guard.group_ai_audit_controller"/>
+                    <button name="action_approve_legitimate" type="object" string="Verify Legitimate" class="btn-secondary"
+                            invisible="state != 'pending_review'"/>
+                    <button name="action_confirm_fraud" type="object" string="Confirm Fraud &amp; Block" class="btn-danger"
+                            invisible="state == 'confirmed_fraud'"/>
+                    <button name="action_reopen_review" type="object" string="Reopen Review"
+                            invisible="state == 'pending_review'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending_review,approved_legitimate,confirmed_fraud"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_bill" type="object" class="oe_stat_button" icon="fa-file-text-o">
+                            <span class="o_stat_text">Open Vendor Bill</span>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <span class="o_form_label">AI Audit Case</span>
+                        <h1><field name="name" readonly="1"/></h1>
+                        <div class="d-flex gap-2 align-items-center mt-1">
+                            <field name="risk_level" widget="badge"
+                                   decoration-danger="risk_level == 'critical'"
+                                   decoration-warning="risk_level == 'high'"
+                                   decoration-info="risk_level == 'medium'"
+                                   decoration-success="risk_level == 'low'"/>
+                            <span class="text-muted"><field name="flags_summary" readonly="1"/></span>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning border mt-3" role="alert">
+                        <strong>AI Forensic Evidence:</strong>
+                        <div class="mt-1">
+                            <field name="explanation_text" readonly="1" nolabel="1"/>
+                        </div>
+                    </div>
+
+                    <group>
+                        <group string="Intercepted Vendor Bill">
+                            <field name="move_id" readonly="1"/>
+                            <field name="partner_id" readonly="1"/>
+                            <field name="bill_ref" readonly="1"/>
+                            <field name="invoice_date" readonly="1"/>
+                            <field name="amount_total" readonly="1"/>
+                            <field name="duplicate_move_id" readonly="1" invisible="not duplicate_move_id"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="ML Scoring &amp; Controller Verdict">
+                            <field name="model_id" readonly="1"/>
+                            <field name="risk_score" widget="progressbar" readonly="1"/>
+                            <field name="iso_score" readonly="1"/>
+                            <field name="vendor_zscore" readonly="1"/>
+                            <field name="reviewed_by_id" readonly="1"/>
+                            <field name="reviewed_at" readonly="1"/>
+                        </group>
+                    </group>
+
+                    <group string="Controller Investigation Notes">
+                        <field name="controller_notes" nolabel="1" placeholder="Document vendor verification call, PO cross-check, or fraud findings..."/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_ai_audit_case_kanban" model="ir.ui.view">
+        <field name="name">ai.audit.case.kanban</field>
+        <field name="model">ai.audit.case</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" class="o_kanban_small_column">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="amount_total"/>
+                <field name="risk_score"/>
+                <field name="risk_level"/>
+                <field name="flags_summary"/>
+                <field name="currency_id"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <strong class="o_kanban_record_title"><field name="partner_id"/></strong>
+                            <field name="risk_level" widget="badge"
+                                   decoration-danger="risk_level == 'critical'"
+                                   decoration-warning="risk_level == 'high'"
+                                   decoration-info="risk_level == 'medium'"
+                                   decoration-success="risk_level == 'low'"/>
+                        </div>
+                        <div class="small text-muted mb-1">
+                            <field name="name"/> · Risk: <strong><field name="risk_score"/>/100</strong>
+                        </div>
+                        <div class="small text-truncate mb-2"><field name="flags_summary"/></div>
+                        <div class="fw-bold text-end">
+                            <field name="amount_total" widget="monetary"/>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_ai_audit_case_search" model="ir.ui.view">
+        <field name="name">ai.audit.case.search</field>
+        <field name="model">ai.audit.case</field>
+        <field name="arch" type="xml">
+            <search string="Search AI Audit Cases">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="bill_ref"/>
+                <field name="flags_summary"/>
+                <filter name="filter_pending" string="Pending Review" domain="[('state', '=', 'pending_review')]"/>
+                <filter name="filter_fraud" string="Confirmed Fraud" domain="[('state', '=', 'confirmed_fraud')]"/>
+                <filter name="filter_legit" string="Verified Legitimate" domain="[('state', '=', 'approved_legitimate')]"/>
+                <filter name="filter_critical" string="Critical Risk" domain="[('risk_level', '=', 'critical')]"/>
+                <separator/>
+                <filter name="group_state" string="Verdict" context="{'group_by': 'state'}"/>
+                <filter name="group_vendor" string="Vendor" context="{'group_by': 'partner_id'}"/>
+                <filter name="group_risk" string="Risk Level" context="{'group_by': 'risk_level'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ai_audit_case" model="ir.actions.act_window">
+        <field name="name">Audit Quarantine Queue</field>
+        <field name="res_model">ai.audit.case</field>
+        <field name="view_mode">list,kanban,form</field>
+    </record>
+</odoo>

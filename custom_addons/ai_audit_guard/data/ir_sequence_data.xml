@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="seq_ai_audit_model" model="ir.sequence">
+        <field name="name">AI Audit Model Sequence</field>
+        <field name="code">ai.audit.model</field>
+        <field name="prefix">AUDM-</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+
+    <record id="seq_ai_audit_case" model="ir.sequence">
+        <field name="name">AI Audit Case Sequence</field>
+        <field name="code">ai.audit.case</field>
+        <field name="prefix">AUDC-</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

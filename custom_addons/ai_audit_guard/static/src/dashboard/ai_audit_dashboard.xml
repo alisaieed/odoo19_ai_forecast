@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ai_audit_guard.Dashboard">
+        <div class="o_ai_audit_dashboard">
+            <!-- Header Bar -->
+            <div class="aud_header_bar">
+                <div class="aud_title_row">
+                    <span class="aud_brand_icon">
+                        <i class="fa fa-shield"/>
+                    </span>
+                    <div>
+                        <h2 class="aud_main_title">AI Invoice Fraud &amp; Audit Command Center</h2>
+                        <div class="aud_subtitle" t-if="state.data and state.data.has_model">
+                            <span class="aud_pill aud_pill_active">
+                                <i class="fa fa-lock me-1"/>Pre-Posting Gate Active
+                            </span>
+                            <span class="aud_pill aud_pill_al">
+                                <i class="fa fa-graduation-cap me-1"/>
+                                Active Learning: <t t-esc="state.data.model.labeled_feedback_count"/> labels
+                                <t t-if="state.data.model.f1_score > 0"> (F1 <t t-esc="state.data.model.f1_score"/>%)</t>
+                            </span>
+                            <span>· <t t-esc="state.data.model.name"/></span>
+                            <span>· Gate ≥ <strong><t t-esc="state.data.model.quarantine_threshold"/></strong></span>
+                            <span>· Trained on <strong><t t-esc="state.data.model.training_samples"/></strong> bills</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="aud_header_actions">
+                    <button class="btn btn-outline-secondary btn-sm" t-on-click="onOpenModelRegistry">
+                        <i class="fa fa-sliders me-1"/>ML Models
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" t-on-click="onScanDrafts"
+                            t-if="state.data and state.data.has_model" t-att-disabled="state.scanning">
+                        <i t-attf-class="fa {{ state.scanning ? 'fa-spinner fa-spin' : 'fa-search' }} me-1"/>Scan Draft Bills
+                    </button>
+                    <button class="btn btn-primary btn-sm" t-on-click="onRetrainActiveLearning" t-att-disabled="state.retraining">
+                        <i t-attf-class="fa {{ state.retraining ? 'fa-spinner fa-spin' : 'fa-refresh' }} me-1"/>
+                        <t t-if="state.retraining">Retraining...</t>
+                        <t t-else="">Retrain Active Learning</t>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Empty / Loading -->
+            <div class="aud_empty_state" t-if="state.loading and !state.data">
+                <i class="fa fa-spinner fa-spin fa-2x text-primary mb-2"/>
+                <div>Loading forensic telemetry &amp; Benford's Law diagnostics...</div>
+            </div>
+
+            <div class="aud_empty_state" t-elif="state.data and !state.data.has_model">
+                <i class="fa fa-shield fa-3x text-primary mb-3"/>
+                <h4>No Trained AI Audit Guard Model Yet</h4>
+                <p class="text-muted">Click <strong>Retrain Active Learning</strong> to train Isolation Forest on your posted vendor bills.</p>
+                <button class="btn btn-primary mt-2" t-on-click="onRetrainActiveLearning">
+                    <i class="fa fa-play me-1"/>Train &amp; Activate Audit Guard
+                </button>
+            </div>
+
+            <!-- Main Content -->
+            <div class="aud_body" t-elif="state.data and state.data.has_model">
+                <!-- 5 Executive KPI Cards -->
+                <div class="aud_kpi_grid">
+                    <div class="aud_kpi_card kpi_pending" t-on-click="() => this.onSelectFilter('pending_review')">
+                        <div class="aud_kpi_label">Quarantined Pending</div>
+                        <div class="aud_kpi_value text-danger">
+                            <t t-esc="state.data.kpis.pending_count"/>
+                        </div>
+                        <div class="aud_kpi_foot">Blocked awaiting Controller verdict</div>
+                    </div>
+
+                    <div class="aud_kpi_card kpi_exposure" t-on-click="() => this.onSelectFilter('pending_review')">
+                        <div class="aud_kpi_label">Blocked Exposure</div>
+                        <div class="aud_kpi_value text-warning">
+                            <t t-esc="formatCurrency(state.data.kpis.pending_exposure)"/>
+                        </div>
+                        <div class="aud_kpi_foot">Intercepted before ledger posting</div>
+                    </div>
+
+                    <div class="aud_kpi_card kpi_fraud" t-on-click="() => this.onSelectFilter('confirmed_fraud')">
+                        <div class="aud_kpi_label">Confirmed Fraud Caught</div>
+                        <div class="aud_kpi_value aud_text_rose">
+                            <t t-esc="state.data.kpis.fraud_count"/>
+                        </div>
+                        <div class="aud_kpi_foot">
+                            Loss prevented: <strong><t t-esc="formatCurrency(state.data.kpis.fraud_prevented)"/></strong>
+                        </div>
+                    </div>
+
+                    <div class="aud_kpi_card kpi_legit" t-on-click="() => this.onSelectFilter('approved_legitimate')">
+                        <div class="aud_kpi_label">Verified Legitimate</div>
+                        <div class="aud_kpi_value text-success">
+                            <t t-esc="state.data.kpis.legit_count"/>
+                        </div>
+                        <div class="aud_kpi_foot">Feeds Active Learning false-positive reduction</div>
+                    </div>
+
+                    <div class="aud_kpi_card kpi_benford" t-on-click="onOpenModelRegistry">
+                        <div class="aud_kpi_label">Benford's Law Conformity</div>
+                        <div class="aud_kpi_value text-primary text-capitalize">
+                            <t t-esc="state.data.model.benford_conformity"/>
+                        </div>
+                        <div class="aud_kpi_foot">
+                            MAD = <strong><t t-esc="state.data.model.benford_mad"/></strong> (<t t-esc="state.data.benford.total_analyzed or 0"/> bills)
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Middle Grid: Left (Benford + Case Evidence) | Right (Vendor Leaderboard + Feature Drivers) -->
+                <div class="aud_main_grid">
+                    <div class="aud_left_stack">
+                        <!-- Benford's Law SVG Forensics Chart -->
+                        <div class="aud_panel">
+                            <div class="aud_panel_header">
+                                <div>
+                                    <div class="aud_panel_title">Benford's Law Leading-Digit Forensics (1–9)</div>
+                                    <div class="small text-muted">Detects fabricated or threshold-structured invoice amounts across AP ledger</div>
+                                </div>
+                                <div class="aud_legend">
+                                    <span class="leg_item"><span class="dot dot_obs"/>Observed %</span>
+                                    <span class="leg_item"><span class="dot dot_anom"/>Anomalous Spike</span>
+                                    <span class="leg_item"><span class="dot dot_exp"/>Benford Expected</span>
+                                </div>
+                            </div>
+
+                            <div class="aud_svg_wrap" t-if="benfordGeometry" t-on-mouseleave="onLeaveBenford">
+                                <svg t-attf-viewBox="0 0 {{ benfordGeometry.W }} {{ benfordGeometry.H }}" class="aud_benford_svg">
+                                    <t t-foreach="benfordGeometry.yTicks" t-as="tick" t-key="tick.val">
+                                        <line t-att-x1="benfordGeometry.padL" t-att-x2="benfordGeometry.W - benfordGeometry.padR"
+                                              t-att-y1="tick.y" t-att-y2="tick.y" class="bf_grid"/>
+                                        <text t-att-x="benfordGeometry.padL - 8" t-att-y="tick.y + 4" class="bf_axis" text-anchor="end">
+                                            <t t-esc="tick.val"/>%
+                                        </text>
+                                    </t>
+
+                                    <t t-foreach="benfordGeometry.bars" t-as="b" t-key="b.digit">
+                                        <rect t-att-x="b.barX" t-att-y="b.barY" t-att-width="b.barW" t-att-height="b.barH"
+                                              rx="5" t-attf-class="bf_bar {{ b.is_anomalous ? 'is_anom' : '' }}"
+                                              t-on-mouseenter="() => this.onHoverDigit(b.digit)"/>
+                                        <text t-att-x="b.cx" t-att-y="benfordGeometry.H - 8" class="bf_digit_lbl" text-anchor="middle">
+                                            <t t-esc="b.digit"/>
+                                        </text>
+                                    </t>
+
+                                    <path t-att-d="benfordGeometry.expPath" class="bf_exp_line"/>
+                                    <t t-foreach="benfordGeometry.bars" t-as="b" t-key="'dot_' + b.digit">
+                                        <circle t-att-cx="b.cx" t-att-cy="b.yExp" r="4" class="bf_exp_dot"/>
+                                    </t>
+                                </svg>
+
+                                <div class="aud_tooltip" t-if="hoveredDigitInfo">
+                                    Leading Digit <strong><t t-esc="hoveredDigitInfo.digit"/></strong>:
+                                    Observed <strong><t t-esc="hoveredDigitInfo.observed_pct"/>%</strong> (<t t-esc="hoveredDigitInfo.count"/> bills)
+                                    vs Benford Expected <strong><t t-esc="hoveredDigitInfo.expected_pct"/>%</strong>
+                                    (Δ <t t-if="hoveredDigitInfo.deviation_pct >= 0">+</t><t t-esc="hoveredDigitInfo.deviation_pct"/>%)
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Selected Case Forensic Evidence Breakdown -->
+                        <div class="aud_panel aud_evidence_panel" t-if="state.data.selected_case">
+                            <div class="aud_panel_header">
+                                <div>
+                                    <div class="aud_panel_title">
+                                        <t t-esc="state.data.selected_case.name"/> — <t t-esc="state.data.selected_case.vendor_name"/>
+                                    </div>
+                                    <div class="small text-muted mt-1">
+                                        Bill: <strong><t t-esc="state.data.selected_case.bill_name"/></strong>
+                                        <t t-if="state.data.selected_case.bill_ref"> (Ref: <t t-esc="state.data.selected_case.bill_ref"/>)</t>
+                                        · Amount: <strong><t t-esc="formatCurrency(state.data.selected_case.amount_total)"/></strong>
+                                        · Z-Score: <strong><t t-esc="state.data.selected_case.vendor_zscore"/>σ</strong>
+                                        · IsoForest: <strong><t t-esc="state.data.selected_case.iso_score"/></strong>
+                                    </div>
+                                </div>
+                                <span t-attf-class="aud_risk_badge risk_{{ state.data.selected_case.risk_level }}">
+                                    Risk <t t-esc="state.data.selected_case.risk_score"/> / 100
+                                </span>
+                            </div>
+
+                            <div class="aud_flags_list" t-if="state.data.selected_case.flags.length">
+                                <t t-foreach="state.data.selected_case.flags" t-as="fl" t-key="fl.code">
+                                    <div t-attf-class="aud_flag_item sev_{{ fl.severity }}">
+                                        <span class="flag_badge"><t t-esc="fl.label"/></span>
+                                        <span class="flag_detail"><t t-esc="fl.detail"/></span>
+                                    </div>
+                                </t>
+                            </div>
+                            <div class="small text-muted" t-else="">
+                                <t t-esc="state.data.selected_case.explanation_text"/>
+                            </div>
+
+                            <div class="aud_evidence_actions mt-3">
+                                <button t-if="state.data.selected_case.state === 'pending_review'"
+                                        class="btn btn-success btn-xs"
+                                        t-on-click="(ev) => this.onVerdict(state.data.selected_case.id, 'legitimate', ev)">
+                                    <i class="fa fa-check me-1"/>Verify Legitimate
+                                </button>
+                                <button t-if="state.data.selected_case.state !== 'confirmed_fraud'"
+                                        class="btn btn-danger btn-xs"
+                                        t-on-click="(ev) => this.onVerdict(state.data.selected_case.id, 'fraud', ev)">
+                                    <i class="fa fa-ban me-1"/>Confirm Fraud &amp; Block
+                                </button>
+                                <button class="btn btn-outline-secondary btn-xs"
+                                        t-on-click="(ev) => this.onOpenBill(state.data.selected_case.move_id, ev)">
+                                    <i class="fa fa-file-text-o me-1"/>Open Bill
+                                </button>
+                                <button t-if="state.data.selected_case.duplicate_move_id"
+                                        class="btn btn-outline-warning btn-xs"
+                                        t-on-click="(ev) => this.onOpenBill(state.data.selected_case.duplicate_move_id, ev)">
+                                    <i class="fa fa-copy me-1"/>Inspect Duplicate (<t t-esc="state.data.selected_case.duplicate_bill_name"/>)
+                                </button>
+                                <button class="btn btn-link btn-xs ms-auto p-0"
+                                        t-on-click="(ev) => this.onOpenCase(state.data.selected_case.id, ev)">
+                                    Full Case <i class="fa fa-arrow-right ms-1"/>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Vendor Risk Leaderboard + ML Feature Drivers -->
+                    <div class="aud_right_stack">
+                        <div class="aud_panel">
+                            <div class="aud_panel_header mb-2">
+                                <div class="aud_panel_title">Vendor Risk Heatmap</div>
+                                <span class="small text-muted">Top Flagged Vendors</span>
+                            </div>
+                            <div class="aud_vendor_list" t-if="state.data.vendor_leaderboard.length">
+                                <t t-foreach="state.data.vendor_leaderboard" t-as="v" t-key="v.partner_id">
+                                    <div class="aud_vendor_row">
+                                        <div class="vr_info">
+                                            <div class="vr_name"><t t-esc="v.name"/></div>
+                                            <div class="vr_meta">
+                                                <t t-esc="v.case_count"/> case(s) · Exposure: <strong><t t-esc="formatCurrency(v.exposure)"/></strong>
+                                            </div>
+                                        </div>
+                                        <span t-attf-class="aud_risk_badge {{ v.avg_risk >= 80 ? 'risk_critical' : (v.avg_risk >= 60 ? 'risk_high' : 'risk_medium') }}">
+                                            <t t-esc="v.avg_risk"/>
+                                        </span>
+                                    </div>
+                                </t>
+                            </div>
+                            <div class="small text-muted" t-else="">No flagged vendors yet.</div>
+                        </div>
+
+                        <div class="aud_panel">
+                            <div class="aud_panel_header mb-2">
+                                <div class="aud_panel_title">Top Forensic ML Drivers</div>
+                                <span class="small text-muted">Isolation Forest + Active Learning</span>
+                            </div>
+                            <div class="aud_feat_list">
+                                <t t-foreach="state.data.feature_importances.slice(0, 6)" t-as="fi" t-key="fi.feature">
+                                    <div class="aud_feat_row">
+                                        <div class="aud_feat_meta">
+                                            <span><t t-esc="fi.label"/></span>
+                                            <strong><t t-esc="fi.importance"/>%</strong>
+                                        </div>
+                                        <div class="aud_feat_bar_bg">
+                                            <div class="aud_feat_bar_fill" t-attf-style="width: {{ Math.min(fi.importance * 2.5, 100) }}%;"/>
+                                        </div>
+                                    </div>
+                                </t>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Full-Width Audit Quarantine Queue -->
+                <div class="aud_panel mt-3">
+                    <div class="aud_table_toolbar">
+                        <div class="aud_filter_pills">
+                            <button t-attf-class="aud_filter_btn {{ state.stateFilter === 'pending_review' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('pending_review')">Pending Review</button>
+                            <button t-attf-class="aud_filter_btn {{ state.stateFilter === 'critical' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('critical')">Critical</button>
+                            <button t-attf-class="aud_filter_btn {{ state.stateFilter === 'confirmed_fraud' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('confirmed_fraud')">Confirmed Fraud</button>
+                            <button t-attf-class="aud_filter_btn {{ state.stateFilter === 'approved_legitimate' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('approved_legitimate')">Verified Legitimate</button>
+                            <button t-attf-class="aud_filter_btn {{ state.stateFilter === 'all' ? 'active' : '' }}"
+                                    t-on-click="() => this.onSelectFilter('all')">All Cases</button>
+                        </div>
+                        <div class="aud_search_box">
+                            <input type="text" class="form-control form-control-sm" placeholder="Filter vendor, ref, flag..."
+                                   t-model="state.searchQuery"/>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover aud_case_table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Case</th>
+                                    <th>Vendor</th>
+                                    <th>Bill Ref</th>
+                                    <th>Date</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-end">Z-Score</th>
+                                    <th>AI Risk</th>
+                                    <th>Forensic Triggers</th>
+                                    <th>Verdict</th>
+                                    <th class="text-end">Controller Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="filteredCases" t-as="row" t-key="row.id">
+                                    <tr t-attf-class="aud_case_row {{ state.selectedCaseId === row.id ? 'is_selected' : '' }}"
+                                        t-on-click="() => this.onSelectCase(row.id)">
+                                        <td class="fw-semibold"><t t-esc="row.name"/></td>
+                                        <td class="fw-semibold"><t t-esc="row.vendor_name"/></td>
+                                        <td class="text-muted small"><t t-esc="row.bill_ref or row.bill_name"/></td>
+                                        <td class="small"><t t-esc="row.invoice_date"/></td>
+                                        <td class="text-end fw-bold"><t t-esc="formatCurrency(row.amount_total)"/></td>
+                                        <td class="text-end small">
+                                            <strong t-attf-class="{{ row.vendor_zscore >= 2.8 ? 'text-danger' : '' }}">
+                                                <t t-esc="row.vendor_zscore"/>σ
+                                            </strong>
+                                        </td>
+                                        <td>
+                                            <span t-attf-class="aud_risk_badge risk_{{ row.risk_level }}">
+                                                <t t-esc="row.risk_level"/> · <t t-esc="row.risk_score"/>
+                                            </span>
+                                        </td>
+                                        <td class="small text-truncate" style="max-width: 240px;">
+                                            <t t-esc="row.flags_summary"/>
+                                        </td>
+                                        <td>
+                                            <span t-attf-class="aud_state_badge st_{{ row.state }}">
+                                                <t t-if="row.state === 'pending_review'">Quarantined</t>
+                                                <t t-elif="row.state === 'confirmed_fraud'">Fraud Blocked</t>
+                                                <t t-else="">Legitimate</t>
+                                            </span>
+                                        </td>
+                                        <td class="text-end">
+                                            <button t-if="row.state === 'pending_review'"
+                                                    class="btn btn-success btn-xs me-1"
+                                                    t-on-click="(ev) => this.onVerdict(row.id, 'legitimate', ev)">
+                                                Approve
+                                            </button>
+                                            <button t-if="row.state !== 'confirmed_fraud'"
+                                                    class="btn btn-danger btn-xs me-1"
+                                                    t-on-click="(ev) => this.onVerdict(row.id, 'fraud', ev)">
+                                                Fraud
+                                            </button>
+                                            <button class="btn btn-outline-secondary btn-xs"
+                                                    t-on-click="(ev) => this.onOpenBill(row.move_id, ev)">
+                                                Bill
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

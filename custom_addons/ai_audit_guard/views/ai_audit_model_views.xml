@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ai_audit_model_list" model="ir.ui.view">
+        <field name="name">ai.audit.model.list</field>
+        <field name="model">ai.audit.model</field>
+        <field name="arch" type="xml">
+            <list string="AI Audit Model Registry" decoration-success="state == 'active'" decoration-muted="state == 'archived'">
+                <field name="name"/>
+                <field name="title"/>
+                <field name="quarantine_threshold"/>
+                <field name="training_samples"/>
+                <field name="labeled_feedback_count"/>
+                <field name="f1_score"/>
+                <field name="benford_conformity" widget="badge"
+                       decoration-success="benford_conformity in ('close', 'acceptable')"
+                       decoration-warning="benford_conformity == 'marginal'"
+                       decoration-danger="benford_conformity == 'nonconforming'"/>
+                <field name="trained_at"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'active'"
+                       decoration-info="state == 'trained'"
+                       decoration-warning="state == 'draft'"
+                       decoration-muted="state == 'archived'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_ai_audit_model_form" model="ir.ui.view">
+        <field name="name">ai.audit.model.form</field>
+        <field name="model">ai.audit.model</field>
+        <field name="arch" type="xml">
+            <form string="AI Audit Guard Model">
+                <header>
+                    <button name="action_train_model" type="object" string="Train Isolation Forest + Active Learning" class="btn-primary"
+                            invisible="state == 'archived'"/>
+                    <button name="action_activate" type="object" string="Activate Pre-Posting Guard" class="btn-success"
+                            invisible="state != 'trained'"/>
+                    <button name="action_scan_open_bills" type="object" string="Scan Draft Bills" class="btn-primary"
+                            invisible="state not in ('trained', 'active')"/>
+                    <button name="action_archive_model" type="object" string="Archive"
+                            invisible="state == 'archived'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,trained,active"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_cases" type="object" class="oe_stat_button" icon="fa-shield">
+                            <field name="pending_case_count" widget="statinfo" string="Pending Review"/>
+                        </button>
+                        <button name="action_view_cases" type="object" class="oe_stat_button" icon="fa-ban"
+                                context="{'search_default_filter_fraud': 1}">
+                            <field name="fraud_case_count" widget="statinfo" string="Confirmed Fraud"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <label for="title"/>
+                        <h1><field name="title"/></h1>
+                        <h4 class="text-muted"><field name="name" readonly="1"/></h4>
+                    </div>
+                    <group>
+                        <group string="Policy &amp; ML Hyperparameters">
+                            <field name="quarantine_threshold"/>
+                            <field name="approval_limit"/>
+                            <field name="contamination"/>
+                            <field name="active_learning_weight"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="Active Learning &amp; Benford Metrics">
+                            <field name="training_samples"/>
+                            <field name="labeled_feedback_count"/>
+                            <field name="precision_score"/>
+                            <field name="recall_score"/>
+                            <field name="f1_score"/>
+                            <field name="benford_conformity" widget="badge"
+                                   decoration-success="benford_conformity in ('close', 'acceptable')"
+                                   decoration-warning="benford_conformity == 'marginal'"
+                                   decoration-danger="benford_conformity == 'nonconforming'"/>
+                            <field name="benford_mad"/>
+                            <field name="trained_at"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Quarantined Audit Cases">
+                            <field name="case_ids" readonly="1">
+                                <list decoration-danger="state == 'confirmed_fraud' or risk_level == 'critical'"
+                                      decoration-warning="risk_level == 'high'">
+                                    <field name="name"/>
+                                    <field name="move_id"/>
+                                    <field name="partner_id"/>
+                                    <field name="amount_total"/>
+                                    <field name="risk_score" widget="progressbar"/>
+                                    <field name="flags_summary"/>
+                                    <field name="state" widget="badge"
+                                           decoration-warning="state == 'pending_review'"
+                                           decoration-success="state == 'approved_legitimate'"
+                                           decoration-danger="state == 'confirmed_fraud'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Benford's Law JSON">
+                            <field name="benford_json" widget="text" readonly="1"/>
+                        </page>
+                        <page string="Feature Importances JSON">
+                            <field name="feature_importance_json" widget="text" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_audit_model" model="ir.actions.act_window">
+        <field name="name">ML Audit Models</field>
+        <field name="res_model">ai.audit.model</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

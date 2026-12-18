@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="privilege_ai_audit_guard" model="res.groups.privilege">
+        <field name="name">AI Audit Guard</field>
+        <field name="description">Access control for AI Invoice Fraud &amp; Accounting Anomaly Guard</field>
+        <field name="sequence">26</field>
+    </record>
+
+    <record id="group_ai_audit_reviewer" model="res.groups">
+        <field name="name">Audit Reviewer (AP Analyst)</field>
+        <field name="privilege_id" ref="privilege_ai_audit_guard"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+    </record>
+
+    <record id="group_ai_audit_controller" model="res.groups">
+        <field name="name">Finance Controller (Manager)</field>
+        <field name="privilege_id" ref="privilege_ai_audit_guard"/>
+        <field name="implied_ids" eval="[(4, ref('group_ai_audit_reviewer'))]"/>
+        <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+    </record>
+
+    <record id="ai_audit_model_company_rule" model="ir.rule">
+        <field name="name">AI Audit Model: Multi-Company</field>
+        <field name="model_id" ref="model_ai_audit_model"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="ai_audit_case_company_rule" model="ir.rule">
+        <field name="name">AI Audit Case: Multi-Company</field>
+        <field name="model_id" ref="model_ai_audit_case"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

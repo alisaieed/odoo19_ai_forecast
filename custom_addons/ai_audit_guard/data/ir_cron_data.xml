@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="ir_cron_ai_audit_retrain" model="ir.cron">
+        <field name="name">AI Audit Guard: Weekly Active Learning Retrain &amp; Draft Scan</field>
+        <field name="model_id" ref="model_ai_audit_model"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_retrain_audit_model()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">weeks</field>
+        <field name="active">True</field>
+    </record>
+</odoo>
